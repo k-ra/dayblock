@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400&family=IBM+Plex+Sans:wght@300;400;500&display=swap" rel="stylesheet">
 <link rel="preload" as="image" href="./textures/linen.webp">
-<link rel="stylesheet" href="./styles.css?v=desk-53">
+<link rel="stylesheet" href="./styles.css?v=desk-55">
 </head>
 <body data-surface="shelf">
 <button id="accountLauncher" class="account-launcher" hidden>account</button>
@@ -37,14 +37,9 @@
     <nav class="book-tabs" aria-label="Planner view">
       <button data-mode="day">day</button><button data-mode="week">week</button><button data-mode="month">month</button>
     </nav>
-    <nav class="paper-controls" aria-label="Paper layout">
-      <button data-paper="page">page</button><span class="slash" aria-hidden="true">/</span><button data-paper="spread">spread</button>
-      <button id="toggleMargin" class="pill" aria-pressed="false">desk</button>
-    </nav>
   </div>
   <div class="desk-row">
     <div class="book" id="book" tabindex="-1" aria-label="Open notebook"></div>
-    <div class="stationery" id="stationery"></div>
   </div>
 </main>
 <footer class="bar" id="bar"></footer>
@@ -53,10 +48,8 @@
 
 <section class="quick-note" id="quickNote" aria-label="Quick note" hidden>
   <textarea id="quickText" aria-label="Quick note"></textarea>
-  <div class="quick-note-actions">
-    <button type="button" id="quickClose">close</button>
-    <button type="button" id="quickPut">put away</button>
-  </div>
+  <button type="button" class="quick-close icon-btn" id="quickClose" aria-label="close" title="close"></button>
+  <button type="button" id="quickPut">put away</button>
 </section>
 <section class="sticker-sheet" id="stickerSheet" aria-label="Sticker sheet" hidden></section>
 <section class="sticky-stack" id="stickyStack" aria-label="Sticky file" hidden></section>
@@ -66,7 +59,7 @@
 
 <script src="./calendar-config.js?v=desk-38"></script>
 <script src="./google-calendar.js?v=desk-38"></script>
-<script src="./planner-layout.js?v=desk-38"></script>
+<script src="./planner-layout.js?v=desk-55"></script>
 <script src="./page-flow.js?v=desk-49"></script>
 <script src="./sounds.js?v=desk-49"></script>
 <script src="./quick-notes.js?v=desk-48"></script>
@@ -75,6 +68,6 @@
 <script src="./cloud-sync.js?v=desk-48"></script>
 <script src="./firebase-adapter.js?v=desk-39"></script>
 <script src="./account.js?v=desk-48"></script>
-<script src="./app.js?v=desk-53"></script>
+<script src="./app.js?v=desk-55"></script>
 </body>
 </html>

@@ -32,7 +32,6 @@ small card (hours shown, week start, writing lines) with a link to the rest.
   palette beside a block.
 - **Fold past hours on today**: no longer switchable here. If it was on, the
   "earlier hours · show" band on today's page turns it off.
-- **Margin** (now called **desk**): use the desk button above the paper.
 - **Work hours** only appear when hours shown is *work* or *after work*.
 
 ## Settings as a notepad (September 27, 2026)
@@ -74,6 +73,20 @@ and **quick notes ai** are its next sheets, same size and place. Nothing pops up
   (a new idea, book, recipe or time block, your name, the assistant key). Weekly and monthly focus, and an
   idea's theme, show theirs only under the pointer.
 - **Save, cancel and add buttons in a time block**: the card keeps every change as it is made.
+- **page / spread** above the paper: the window decides. Two facing pages down to 900px wide, one page below
+  that. `paperPreferences` is still stored.
+- **Wide week and month**: both are written across the same two pages as a day, so the book keeps one size. No book
+  gets taller than paper does.
+- **desk**: gone, with the loose week card. Stickies that were still beside the book are now in the sticky file
+  on the shelf; the originals stay in `desk.items`, marked `filed`.
+- **Bottom bar**: shelf and dates on the left; stickers and settings are icons on the right in every book, and
+  quick note is a yellow post-it in the corner. The date range is gone (each page carries its own date).
+- **The month's add sheet**: clicking an empty day opens the time block card, which can also become a todo or an
+  all-day line. Clicking an event in the month opens its card instead of the day.
+- **Delete warnings** (habits, stickies): deleting happens at once, with **undo** for a few seconds.
+- **Stickies page**: counts and the "not filed yet" / "as you wrote it" lines are gone; a filed sticky links to its entry.
+- **Gratitude on a phone**: no line or color block between morning and evening, and the month's stripes sit right
+  under today's mood.
 
 ## Not built yet (open in the handoff)
 

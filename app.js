@@ -109,8 +109,12 @@ const ICONS = {
   archive: `${BOX}<path d="M8.2 10.7h3.6"/>`,
   restore: `${BOX}<path d="M10 13.5v-3.7M8.2 11.5 10 9.7l1.8 1.8"/>`,
   calendar: '<path d="M4 5.7h12v10.3H4zM4 9h12M7.3 3.7v3.2M12.7 3.7v3.2"/>',
+  check: '<path d="M4.6 10.6l3.6 3.6 7.2-8"/>',
   trash: '<path d="M4.3 6h11.4M8 6V4.3h4V6M5.8 6l.7 10h7l.7-10M8.7 8.8l.2 4.7M11.3 8.8l-.2 4.7"/>',
   close: '<path d="M5.8 5.8l8.4 8.4M14.2 5.8l-8.4 8.4"/>',
+  // The tools on the bottom bar: a sticker with its corner peeling, two sliders.
+  sticker: '<path d="M16.3 9.8A6.3 6.3 0 1 0 9.8 16.3c.5 0 .9-.2 1.2-.5l4.8-4.8c.3-.3.5-.7.5-1.2ZM10.5 16.1c-.4-3.6 1.9-5.9 5.6-5.6M7.7 7.9v.5M11.5 7.9v.5"/>',
+  sliders: '<path d="M3.8 6.6h5.9M13.7 6.6h2.5M3.8 13.4h2.5M10.3 13.4h5.9"/><circle cx="11.7" cy="6.6" r="2"/><circle cx="8.3" cy="13.4" r="2"/>',
   sun: '<circle cx="10" cy="10" r="3.4"/><path d="M10 2.8v1.7M10 15.5v1.7M2.8 10h1.7M15.5 10h1.7M4.9 4.9l1.2 1.2M13.9 13.9l1.2 1.2M4.9 15.1l1.2-1.2M13.9 6.1l1.2-1.2"/>',
   moon: '<path d="M15.8 11.9A6.3 6.3 0 0 1 8.1 4.2a6.3 6.3 0 1 0 7.7 7.7Z"/>',
   // An idea grows: a seed, a sprout, a plant, a flower.
@@ -145,8 +149,7 @@ function migrate(s) {
   if (!['page', 'spread'].includes(prefs.phone)) prefs.phone = 'page';
   prefs.margin ??= true;
   s.days ||= {}; s.habits ||= []; s.habitLog ||= {};
-  s.desk ||= { items: [] };
-  if (!s.desk.items.some(i => i.type === 'card')) s.desk.items.push({ id: uid(), type: 'card', x: null, y: null, rot: -1 });
+  s.desk ||= { items: [] }; s.desk.items ||= [];
   s.months ||= {}; s.weeks ||= {};
   s.trackers ||= {}; s.trackers.ideas ||= []; s.trackers.reading ||= []; s.trackers.recipes ||= [];
   s.shopping ||= []; s.gratitude ||= {}; s.moodBar ||= {}; s.morningPages ||= {}; s.stickers ||= [];
@@ -161,6 +164,13 @@ function migrate(s) {
       stored: item.text || '', note: 'from the catchall', at: item.createdAt || new Date().toISOString(), done: !!item.done, ref: null });
   }
   s.catchall.items = [];
+  // Stickies once left loose beside the book join the sticky file too. The originals stay in the desk.
+  for (const item of s.desk.items) {
+    if (item.type !== 'sticky' || !item.text || item.filed) continue;
+    item.filed = true;
+    if (!s.quickNotes.some(n => n.id === item.id)) s.quickNotes.push({ id: item.id, original: item.text, dest: 'catchall', section: 'unsorted', date: '', time: null,
+      stored: item.text, note: 'from beside the book', at: new Date().toISOString(), done: false, ref: null });
+  }
   if (s.catchall.draft && !s.quickDraft) s.quickDraft = s.catchall.draft;
   s.catchall.draft = '';
   s.user ||= { name: '' };
@@ -204,7 +214,6 @@ const moodDay = k => state.moodBar[k] || [-1, -1, -1, -1, -1];
 const morningDay = k => (state.morningPages[k] ||= { pages: ['', ''] });
 
 let state = load();
-const prefs = () => state.settings.paperPreferences;
 let calendarClient = null;
 let accountStatus = { phase: 'local', user: null, available: false };
 let calendarStatus = { phase: 'unconfigured', message: 'Your primary calendar · read-only' };
@@ -223,8 +232,9 @@ let unfoldNext = false;       // the planner unfolds when opened from the shelf
 const selection = { ideas: null, recipes: null };
 const fresh = new Set();      // ids of just-drawn blocks; they vanish if left untitled
 const phone = matchMedia('(max-width: 700px)');
-const paperMode = () => prefs()[phone.matches ? 'phone' : 'desktop'];
-const onePage = () => phone.matches || paperMode() === 'page';
+// The window decides: two facing pages wherever both have room to write, one where they don't.
+const narrow = matchMedia('(max-width: 900px)');
+const onePage = () => phone.matches || narrow.matches;
 let bookFrame = null;
 const gridLayouts = new WeakMap();
 const calendarEvents = key => window.DayblockCalendar.eventsOnDate(state.googleCalendar.events, key);
@@ -284,7 +294,7 @@ const PPH = { day: 40, week: 19, phone: 44 };   // a day's hour is two lines of 
 // Lines the fullest day's todos take under the week's hours. Three are always kept
 // free, so the hours only draw closer together in a week that needs more.
 function weekTodoRows(key) {
-  const chars = Math.max(12, Math.floor((((bookFrame?.width || 1140) - 110) / 7 - 42) / 5.8));
+  const chars = Math.max(12, Math.floor((((bookFrame?.width || 1140) - 125) / 8 - 32) / 5.8));
   const rows = weekOf(key).map(k => {
     const todos = dayData(k).todos, shown = todos.length > 5 ? todos.slice(0, 4) : todos;
     return shown.reduce((n, t) => n + Math.max(1, Math.ceil(t.text.length / chars)), todos.length > 5 ? 1 : 0);
@@ -494,7 +504,7 @@ const archiveButton = (item, onclick) => iconButton(item.archived ? 'restore' : 
 const indexStack = count => showArchived ? ['ARCHIVED', count] : [count];
 
 /* ================= planner ================= */
-const scene = $('#scene'), book = $('#book'), stationery = $('#stationery'), bar = $('#bar');
+const scene = $('#scene'), book = $('#book'), bar = $('#bar');
 
 function setMode(mode, key = cursor) {
   surface = 'planner';
@@ -503,16 +513,11 @@ function setMode(mode, key = cursor) {
   save(); render(); refreshCalendar();
 }
 document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => setMode(b.dataset.mode));
-document.querySelectorAll('.paper-controls [data-paper]').forEach(b => b.onclick = () => {
-  prefs()[phone.matches ? 'phone' : 'desktop'] = b.dataset.paper;
-  detail = false; save(); render();
-});
-$('#toggleMargin').onclick = () => { prefs().margin = !prefs().margin; save(); render(); };
-
 function navigate(direction) {
   if (surface === 'daybook') { flipDayBook(direction); return; }
   if (surface === 'morning') {
     if (!flowing?.turn(direction)) toast(direction < 0 ? 'the first morning' : 'that’s today');
+    renderBar();
     return;
   }
   sfx('page');
@@ -539,17 +544,6 @@ document.addEventListener('keydown', e => {
   if (e.key === 'ArrowLeft') navigate(-1);
   if (e.key === 'ArrowRight') navigate(1);
 });
-function rangeText() {
-  if (surface !== 'planner') return upperDate(bookDay) + `, ${fromKey(bookDay).getFullYear()}`;
-  if (isMonth()) return monthYear(cursor);
-  const start = isWeek() ? weekStart(cursor) : cursor;
-  const a = fromKey(start), b = fromKey(addDays(start, isWeek() ? 6 : onePage() ? 0 : 1));
-  if (+a === +b) return `${mon3(a)} ${a.getDate()}, ${a.getFullYear()}`.toUpperCase();
-  return (a.getMonth() === b.getMonth()
-    ? `${mon3(a)} ${a.getDate()} – ${b.getDate()}, ${b.getFullYear()}`
-    : `${mon3(a)} ${a.getDate()} – ${mon3(b)} ${b.getDate()}, ${b.getFullYear()}`).toUpperCase();
-}
-
 /* ---------- a day page ---------- */
 // The day's one date: a large numeral with the weekday and month beside it.
 function bigDate(key) {
@@ -827,13 +821,13 @@ function addBlock(key, start, end, kind = 'day', title = '') {
 // A time block opened up: title, hours, colour and small steps on one card. There is
 // nothing to press: every change is kept as it is made, and the card is put away with
 // enter, escape or a click beside it.
-function openBlockEditor(key, block) {
+function openBlockEditor(key, block, { kinds = false } = {}) {
   if (!block) return;
   closePopover();
   const id = block.id, firstTitle = block.title, wasFresh = fresh.has(id);
   // A sync can swap the stored block for a new object while the card is open.
   const live = () => dayData(key).blocks.find(b => b.id === id);
-  let color = block.color, removed = false;
+  let color = block.color, removed = false, kind = 'event';
   const tasks = Array.isArray(block.tasks) ? block.tasks.filter(task => task && typeof task.text === 'string').map(task => ({ ...task })) : [];
   const known = new Set(tasks.map(task => task.id));
   const write = ({ redraw = true } = {}) => {
@@ -897,12 +891,20 @@ function openBlockEditor(key, block) {
   next.onchange = () => { if (dialog.open && addStep()) { drawSteps(); write(); } };
   drawSteps();
 
+  // From the month, a new card can also be a todo or a line for the whole day.
+  const kindRow = kinds ? el('div', { class: 'block-kinds' }) : null;
+  const drawKinds = () => {
+    kindRow.replaceChildren(choice([['event', 'event'], ['todo', 'todo'], ['all day', 'all day']], kind, v => { kind = v; dialog.dataset.kind = v; drawKinds(); title.focus(); }, { 'aria-label': 'Kind' }),
+      phone.matches ? button('open day ›', () => { dialog.close(); setMode('day', key); }, { class: 'quiet' }) : '');
+  };
+  if (kinds) drawKinds();
+
   const other = otherMonth(key).toLowerCase();
   dialog.append(el('div', { class: 'block-card-body' },
     el('header', {}, el('h3', {}, `${WEEKDAYS[fromKey(key).getDay()]} ${fromKey(key).getDate()}${other ? `, ${other}` : ''}`),
       iconButton('trash', 'remove block', () => { removed = true; dayData(key).blocks = dayData(key).blocks.filter(b => b.id !== id); sfx('erase'); save(); dialog.close(); }),
       iconButton('close', 'close', () => dialog.close())),
-    title, el('div', { class: 'block-card-row' }, el('div', { class: 'block-card-times' }, start, el('span', { class: 'ink-3' }, '–'), end), swatches), steps));
+    title, kindRow, el('div', { class: 'block-card-row' }, el('div', { class: 'block-card-times' }, start, el('span', { class: 'ink-3' }, '–'), end), swatches), steps));
   // Only a press that both starts and ends beside the card puts it away.
   let beside = false;
   dialog.addEventListener('pointerdown', e => { beside = e.target === dialog; });
@@ -914,7 +916,12 @@ function openBlockEditor(key, block) {
     if (b && !removed) {
       const kept = new Set((b.tasks || []).map(task => task.id));
       for (const taskId of known) if (!kept.has(taskId)) (state.todoTombstones ||= {})[taskId] = true;
-      if (wasFresh && !b.title.trim() && !b.tasks.length) dayData(key).blocks = dayData(key).blocks.filter(x => x.id !== id);
+      const text = b.title.trim(), d = dayData(key);
+      if (kind !== 'event') {
+        d.blocks = d.blocks.filter(x => x.id !== id);
+        if (text && kind === 'todo') d.todos.push({ id: uid(), text, done: false, color: 'none' });
+        else if (text) d.title = d.title ? `${d.title} · ${text}` : text;
+      } else if (wasFresh && !text && !b.tasks.length) dayData(key).blocks = dayData(key).blocks.filter(x => x.id !== id);
     }
     save(); render();
   }, { once: true });
@@ -933,12 +940,23 @@ function renderCalendarBanners(container, key) {
   if (!events.length) return;
   container.append(el('div', { class: 'calendar-banners', 'aria-label': 'Google Calendar all-day and early events' }, events.map(e => calendarButton(e))));
 }
+// The same card for something from Google Calendar, which is only ever read here.
+function cardDialog(attrs, ...body) {
+  const dialog = el('dialog', attrs);
+  dialog.append(el('div', { class: 'block-card-body' }, body));
+  let beside = false;
+  dialog.addEventListener('pointerdown', e => { beside = e.target === dialog; });
+  dialog.addEventListener('click', e => { if (beside && e.target === dialog) dialog.close(); });
+  return dialog;
+}
 function openCalendarEvent(event) {
-  const dialog = el('dialog', { class: 'block-editor calendar-event-dialog', 'aria-label': 'Google Calendar event' });
-  const when = event.allDay ? `${event.start} · all day` : `${new Date(event.start).toLocaleString()} – ${new Date(event.end).toLocaleString()}`;
-  dialog.append(el('h3', {}, 'google calendar · read-only'), el('h2', {}, event.title), el('p', {}, when));
-  if (event.url) dialog.append(el('a', { href: event.url, target: '_blank', rel: 'noopener noreferrer' }, 'open in Google Calendar ↗'));
-  dialog.append(button('close', () => dialog.close()));
+  const day = d => `${WEEKDAYS[d.getDay()]} ${d.getDate()}${otherMonth(keyOf(d)) ? ` ${mon3(d).toLowerCase()}` : ''}`;
+  const from = event.allDay ? fromKey(String(event.start).slice(0, 10)) : new Date(event.start), to = new Date(event.end);
+  const hours = event.allDay ? 'all day' : `${fmtClock(from)} – ${keyOf(from) === keyOf(to) ? '' : `${day(to)}, `}${fmtClock(to)}`;
+  const dialog = cardDialog({ class: 'block-card calendar-card hl-peri', 'aria-label': 'Google Calendar event' },
+    el('header', {}, el('h3', {}, day(from)), iconButton('close', 'close', () => dialog.close())),
+    el('h2', {}, event.title), el('p', {}, hours.toLowerCase()),
+    event.url ? el('a', { href: event.url, target: '_blank', rel: 'noopener noreferrer' }, 'open in Google Calendar ↗') : el('p', { class: 'ink-3' }, 'from Google Calendar'));
   dialog.addEventListener('close', () => dialog.remove(), { once: true });
   document.body.append(dialog); dialog.showModal();
 }
@@ -1009,34 +1027,52 @@ function habitsFoot(key) {
   foot.append(button(state.habits.length ? 'edit' : '+ habit', () => openHabitEditor(key), { class: 'quiet foot-edit' }));
   return foot;
 }
+// The week's habits on one card: names are written in place, the empty line at the foot adds one.
 function openHabitEditor(key) {
-  const dialog = el('dialog', { class: 'habit-editor', 'aria-label': 'Habits' });
-  const draw = () => {
-    const week = weekOf(key);
-    const grid = el('div', { class: 'habit-grid' }, el('span'));
-    for (const k of week) grid.append(el('span', { class: `hday${k === todayKey() ? ' today' : ''}` }, DOW[fromKey(k).getDay()][0]));
-    grid.append(el('span'));
-    state.habits.forEach((h, i) => {
-      const row = el('div', { class: 'hrow' }, editable('span', 'hname', h.name, '', v => { h.name = v; save(); }, { label: 'Habit name' }));
-      for (const k of week) {
-        const on = !!state.habitLog[k]?.[h.id];
-        row.append(button('', () => { const l = (state.habitLog[k] ||= {}); if (on) delete l[h.id]; else l[h.id] = true; sfx(on ? 'untick' : 'tick'); save(); draw(); },
-          { class: `hcell hl-${HABIT_PENS[i % HABIT_PENS.length]}${on ? ' on' : ''}`, 'aria-pressed': String(on), 'aria-label': `${h.name || 'habit'} on ${shortDate(k)}` }));
-      }
-      row.append(delButton(() => {
-        if (!confirm(`remove “${h.name || 'habit'}” and its checkmarks?`)) return;
-        state.habits = state.habits.filter(x => x !== h);
-        for (const l of Object.values(state.habitLog)) delete l[h.id];
-        save(); draw();
-      }, 'remove habit'));
-      grid.append(row);
-    });
-    dialog.replaceChildren(el('h3', {}, `habits · week of ${upperDate(week[0])}`), grid,
-      el('footer', {}, button('+ habit', () => { state.habits.push({ id: uid(), name: '' }); save(); draw(); focusEditable([...dialog.querySelectorAll('.hname')].pop()); }), button('done', () => dialog.close())));
+  const grid = el('div', { class: 'habit-grid' }), week = weekOf(key);
+  const next = el('input', { 'aria-label': 'New habit', maxlength: 60 });
+  const add = () => {
+    const name = next.value.trim();
+    if (!name) return false;
+    state.habits.push({ id: uid(), name }); next.value = '';
+    save(); draw();
+    return true;
   };
+  next.onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); if (add()) next.focus(); else dialog.close(); } };
+  next.onchange = () => { if (dialog.open) add(); };
+  const draw = () => {
+    grid.replaceChildren(el('span'), ...week.map(k => el('span', { class: `hday${k === todayKey() ? ' today' : ''}` }, DOW[fromKey(k).getDay()][0].toLowerCase())), el('span'),
+      ...state.habits.flatMap((h, i) => {
+        const name = el('input', { class: 'hname', 'aria-label': 'Habit name', value: h.name, maxlength: 60 });
+        name.oninput = () => { h.name = name.value; save(); };
+        name.onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); (grid.querySelectorAll('.hname')[i + 1] || next).focus(); } };
+        return [name, ...week.map(k => {
+          const on = !!state.habitLog[k]?.[h.id];
+          return button('', () => { const l = (state.habitLog[k] ||= {}); if (on) delete l[h.id]; else l[h.id] = true; sfx(on ? 'untick' : 'tick'); save(); draw(); },
+            { class: `hcell hl-${HABIT_PENS[i % HABIT_PENS.length]}${on ? ' on' : ''}`, 'aria-pressed': String(on), 'aria-label': `${h.name || 'habit'} on ${shortDate(k)}` });
+        }), delButton(() => removeHabit(h, () => { if (dialog.open) draw(); }, dialog), 'remove habit')];
+      }), next);
+  };
+  const first = fromKey(week[0]), last = fromKey(week[6]);
+  const span = first.getMonth() === last.getMonth() ? `${first.getDate()} – ${last.getDate()}` : `${shortDate(week[0])} – ${shortDate(week[6])}`;
+  const dialog = cardDialog({ class: 'block-card habit-card hl-moss', 'aria-label': 'Habits' },
+    el('header', {}, el('h3', {}, span), iconButton('close', 'close', () => dialog.close())),
+    el('div', { class: 'habit-title' }, el('h2', {}, 'habits'), iconButton('add', 'add a habit', () => next.focus())), grid);
   draw();
-  dialog.addEventListener('close', () => { dialog.remove(); render(); }, { once: true });
+  dialog.addEventListener('close', () => { add(); state.habits = state.habits.filter(h => h.name.trim() || Object.values(state.habitLog).some(l => l[h.id])); save(); dialog.remove(); render(); }, { once: true });
   document.body.append(dialog); dialog.showModal();
+  if (!state.habits.length) next.focus();
+}
+function removeHabit(h, redraw, dialog) {
+  const at = state.habits.indexOf(h), days = Object.keys(state.habitLog).filter(k => state.habitLog[k][h.id]);
+  state.habits = state.habits.filter(x => x !== h);
+  for (const k of days) delete state.habitLog[k][h.id];
+  save(); redraw(); sfx('erase');
+  toast(`removed ${h.name || 'habit'}`, () => {
+    state.habits.splice(Math.min(at, state.habits.length), 0, h);
+    for (const k of days) (state.habitLog[k] ||= {})[h.id] = true;
+    save(); if (dialog.open) redraw(); else render();
+  }, dialog);
 }
 
 /* ---------- mini month ---------- */
@@ -1072,9 +1108,10 @@ function renderWeek() {
   for (const it of L.items) if (it.type === 'seg') for (let h = Math.ceil(it.from); h <= it.to; h++) if (h % 2 === 0) labels.append(el('span', { class: 'hour-label mono', style: `top:${timeToY(h, L)}px` }, String(h12(h))));
   gutter.append(labels);
   const grid = el('div', { class: 'week-grid' }, gutter);
-  for (const key of days) {
+  days.forEach((key, i) => {
     const d = dayData(key), date = fromKey(key), today = key === todayKey();
-    const col = el('section', { class: 'week-day', 'data-key': key });
+    // Three days on the left page, four on the right; nothing is written across the fold.
+    const col = el('section', { class: `week-day${i === 0 || i === 3 ? ' page-first' : ''}`, 'data-key': key, style: `grid-column:${i < 3 ? i + 2 : i + 3}` });
     col.append(button([el('strong', { class: today ? 'today' : '' }, String(date.getDate())), el('span', { class: 'mono' }, DOW[date.getDay()])], () => setMode('day', key), { class: `week-day-head${today ? ' today' : ''}`, 'aria-label': `Open ${shortDate(key)}` }),
       editable('div', `week-title${d.title ? '' : ' ink-3'}`, d.title, 'a focus', v => { d.title = v; save(); }, { label: 'Focus for the day', hint: true }));
     const timeline = el('div', { class: 'timeline' });
@@ -1086,7 +1123,7 @@ function renderWeek() {
     col.append(timeline, heading, todos, label('notes'),
       editable('div', 'ruled notes-text', d.notes, '', v => { d.notes = v; save(); }, { multiline: true, label: `Notes for ${shortDate(key)}` }));
     grid.append(col);
-  }
+  });
   page.append(grid);
   book.append(page);
 }
@@ -1118,26 +1155,35 @@ function renderMonth() {
   const month = state.months[monthKey] || { notes: '' };
   const ensure = () => (state.months[monthKey] ||= { notes: '' });
   const focus = editable('div', 'focus', month.focus, 'a focus for the month', v => { ensure().focus = v; save(); }, { label: 'Focus for the month', hint: true });
-  const page = el('section', { class: 'page month-sheet' }, head({ num: MONTHS[date.getMonth()].toLowerCase(), stack: [String(date.getFullYear()), `${count} DAYS`], focus }));
+  const page = el('section', { class: 'page month-sheet' }, head({ num: MONTHS[date.getMonth()].toLowerCase(), stack: [String(date.getFullYear())], focus }));
   if (phone.matches) { renderDotMonth(page, keys, monthKey); book.append(page); return; }
   const grid = el('div', { class: 'month-grid', style: `--weeks:${weeks}` });
   for (let i = 0; i < 7; i++) grid.append(el('div', { class: 'month-head label' }, DOW[fromKey(keys[i]).getDay()]));
   for (const key of keys) {
     const d = dayData(key);
     const cell = el('section', { class: `month-cell${key.slice(0, 7) !== monthKey ? ' outside' : ''}`, 'data-key': key });
-    cell.onclick = e => { if (e.target === cell) openAddSheet(key); };
+    cell.onclick = e => { if (e.target === cell) addTo(key); };
     cell.append(button(String(fromKey(key).getDate()), () => setMode('day', key), { class: `n${key === todayKey() ? ' today' : ''}`, 'aria-label': `Open ${shortDate(key)}` }));
     if (d.title) cell.append(el('span', { class: 'month-item focus' }, d.title));
     for (const event of calendarEvents(key)) cell.append(calendarButton(event, 'month-item hl-peri'));
-    for (const b of [...d.blocks].sort((a, b) => a.start - b.start)) cell.append(button(b.title || 'untitled', () => setMode('day', key), { class: `month-item hl-${b.color}`, title: `${fmtRange(b.start, b.end)} · ${b.title}` }));
+    for (const b of [...d.blocks].sort((a, b) => a.start - b.start)) cell.append(button(b.title || 'untitled', () => openBlockEditor(key, b), { class: `month-item hl-${b.color}`, title: `${fmtRange(b.start, b.end)} · ${b.title}` }));
     for (const t of d.todos) cell.append(button(`${t.done ? '✓' : '□'} ${t.text || '…'}`, () => { t.done = !t.done; sfx(t.done ? 'tick' : 'untick'); save(); render(); }, { class: `month-item todo-item${t.done ? ' done' : ''}`, 'aria-pressed': String(!!t.done), title: 'toggle done' }));
     if (d.notes) cell.append(button(d.notes.split('\n')[0], () => setMode('day', key), { class: 'month-item todo-item', title: 'open day notes' }));
     grid.append(cell);
   }
   const notes = el('aside', { class: 'month-notes' }, label('month notes'),
     editable('div', 'ruled', month.notes, '', v => { ensure().notes = v; save(); }, { multiline: true, label: 'Month notes' }));
-  page.append(el('div', { class: 'month-body' }, grid, notes));
+  grid.append(notes);
+  page.append(grid);
   book.append(page);
+  // A full day says how much more it holds, rather than cutting a line in half.
+  for (const cell of grid.querySelectorAll('.month-cell')) {
+    if (cell.scrollHeight <= cell.clientHeight) continue;
+    const lines = [...cell.querySelectorAll('.month-item')], more = button('', () => setMode('day', cell.dataset.key), { class: 'month-item todo-item month-more' });
+    cell.append(more);
+    let hidden = 0;
+    while (lines.length && cell.scrollHeight > cell.clientHeight) { lines.pop().remove(); more.textContent = `+ ${++hidden} more`; }
+  }
 }
 function renderDotMonth(page, keys, monthKey) {
   const grid = el('div', { class: 'dot-month' });
@@ -1145,139 +1191,19 @@ function renderDotMonth(page, keys, monthKey) {
   for (const key of keys) {
     const d = dayData(key);
     const pens = [...d.blocks.map(b => penOf(b.color)), ...calendarEvents(key).map(() => 'peri'), ...(d.todos.length ? ['bone'] : [])].slice(0, 3);
-    grid.append(button([el('span', { class: `n${key === todayKey() ? ' today' : ''}${key === addSheetKey ? ' sel' : ''}` }, String(fromKey(key).getDate())),
-      el('span', { class: 'dots' }, pens.map(p => el('i', { class: `hl-${p}` })))], () => openAddSheet(key),
+    grid.append(button([el('span', { class: `n${key === todayKey() ? ' today' : ''}` }, String(fromKey(key).getDate())),
+      el('span', { class: 'dots' }, pens.map(p => el('i', { class: `hl-${p}` })))], () => addTo(key),
       { class: `dot-day${key.slice(0, 7) !== monthKey ? ' outside' : ''}`, 'aria-label': `${shortDate(key)} · add` }));
   }
   const month = state.months[monthKey] || { notes: '' };
   page.append(grid, label('month notes'), editable('div', 'ruled', month.notes, '', v => { (state.months[monthKey] ||= { notes: '' }).notes = v; save(); }, { multiline: true, label: 'Month notes' }));
 }
 
-/* tap a day to add: a loose sheet with a title, a kind, times and a pen */
-let addSheetKey = null;
-function openAddSheet(key) {
-  closeAddSheet();
-  addSheetKey = key;
-  let kind = 'time block', color = state.settings.color, start = 9, end = 10;
-  const sheet = el('section', { class: 'add-sheet loose', 'aria-label': `Add to ${shortDate(key)}` });
-  const title = el('input', { 'aria-label': 'What' });
-  const draw = () => {
-    sheet.className = `add-sheet loose hl-${penOf(color)}`;
-    const s = el('select', { 'aria-label': 'Starts at' }), e = el('select', { 'aria-label': 'Ends at' });
-    for (let t = DAY_START; t <= DAY_END; t += SNAP) {
-      if (t < DAY_END) s.append(el('option', { value: t }, fmtTime(t)));
-      if (t > DAY_START) e.append(el('option', { value: t }, fmtTime(t)));
-    }
-    s.value = start; e.value = end;
-    s.onchange = () => { start = +s.value; if (end <= start) end = Math.min(DAY_END, start + 1); draw(); };
-    e.onchange = () => { end = +e.value; if (end <= start) start = Math.max(DAY_START, end - 1); draw(); };
-    const typed = title.value;
-    sheet.replaceChildren(
-      el('span', { class: 'grab' }),
-      el('div', { class: 'sheet-row' }, el('span', { class: 'mono' }, `NEW · ${dayLabel(key)}`), button('open day ›', () => { closeAddSheet(); setMode('day', key); }, { class: 'quiet' }), button('cancel', closeAddSheet, { class: 'quiet' })),
-      title,
-      choice([['time block', 'time block'], ['todo', 'todo'], ['all day', 'all day']], kind, v => { kind = v; draw(); }),
-      kind === 'time block' ? el('div', { class: 'sheet-row' }, el('span', { class: 'times mono' }, s, el('span', {}, '–'), e),
-        el('span', { class: 'sheet-pens' }, PENS.slice(0, 6).map(c => button('', () => { color = c; draw(); }, { class: `sw hl-${c}${penOf(color) === c ? ' on' : ''}`, 'aria-label': PEN_NAMES[c] })))) : null,
-      button(`add to ${dayLabel(key).toLowerCase()}`, add, { class: 'sheet-add' }));
-    title.value = typed;
-  };
-  const add = () => {
-    const text = title.value.trim();
-    if (!text) { title.focus(); return; }
-    const d = dayData(key);
-    if (kind === 'time block') { d.blocks.push({ id: uid(), start, end, title: text, color }); state.settings.color = color; sfx('pop'); }
-    else if (kind === 'todo') d.todos.push({ id: uid(), text, done: false, color: 'none' });
-    else d.title = d.title ? `${d.title} · ${text}` : text;
-    save(); closeAddSheet(); render();
-  };
-  title.onkeydown = e => { if (e.key === 'Enter') add(); if (e.key === 'Escape') closeAddSheet(); };
-  draw();
-  document.body.append(sheet);
-  title.focus();
-  if (phone.matches) render();
-}
-function closeAddSheet() {
-  const had = addSheetKey;
-  addSheetKey = null;
-  document.querySelector('.add-sheet')?.remove();
-  if (had && phone.matches && surface === 'planner') render();
-}
-
-/* ---------- margin stationery: your stickies and the week card ---------- */
-function marginVisible() {
-  return !phone.matches && prefs().margin && bookFrame?.margin !== false && !['settings', 'daybook'].includes(surface);
-}
-function dockPosition() {
-  const br = book.getBoundingClientRect(), sr = stationery.getBoundingClientRect();
-  return { x: br.right - sr.left + 24, y: br.top - sr.top + 8 };
-}
-function makeDraggable(node, it, onClick) {
-  node.addEventListener('pointerdown', e => {
-    if (e.pointerType === 'touch' || e.button !== 0) return;
-    if (e.target.closest('button, [contenteditable]')) return;
-    e.preventDefault();
-    const sx = e.clientX, sy = e.clientY, ox = parseFloat(node.style.left), oy = parseFloat(node.style.top);
-    const cur = { x: ox, y: oy };
-    node.style.boxShadow = 'var(--lift)';
-    trackPointer(e, node, {
-      move(ev) {
-        const sr = stationery.getBoundingClientRect();
-        cur.x = clamp(ox + ev.clientX - sx, 0, sr.width - 60);
-        cur.y = clamp(oy + ev.clientY - sy, 0, sr.height - 60);
-        node.style.left = `${cur.x}px`; node.style.top = `${cur.y}px`;
-      },
-      end() { node.style.boxShadow = ''; it.x = cur.x; it.y = cur.y; it.docked = false; save(); },
-      cancel() { node.style.boxShadow = ''; node.style.left = `${ox}px`; node.style.top = `${oy}px`; },
-      click(ev) { node.style.boxShadow = ''; onClick?.(ev); },
-    });
-  });
-}
-function renderDesk() {
-  stationery.replaceChildren();
-  const dock = dockPosition();
-  let y = dock.y;
-  const place = (it, h) => {
-    if (it.x == null) it.docked = true;
-    if (it.docked) { it.x = dock.x; it.y = y; y += h; }
-    return `left:${clamp(it.x, 0, Math.max(0, stationery.clientWidth - 200))}px;top:${clamp(it.y, 0, Math.max(0, stationery.clientHeight - 120))}px;--rot:${it.rot ?? -1}deg`;
-  };
-  for (const it of state.desk.items.filter(i => i.type === 'card')) renderCard(it, place(it, 200));
-  let n = 0;
-  for (const it of state.desk.items.filter(i => i.type === 'sticky')) {
-    // Empty, never-moved stickies from earlier versions stay out of the way.
-    if (!it.text && it.docked !== false) continue;
-    renderSticky(it, place(it, 60 + 24 * n++));
-  }
-}
-function renderSticky(it, style) {
-  const node = el('div', { class: `loose sticky hl-${penOf(it.color)}`, style, 'data-id': it.id });
-  const txt = editable('div', 'sticky-text', it.text, '', v => { it.text = v; save(); }, { multiline: true, label: 'Sticky note' });
-  node.append(txt,
-    swatchButton(it.color, c => { it.color = c; save(); renderDesk(); }),
-    delButton(() => { if (it.text && !confirm('throw this sticky away?')) return; state.desk.items = state.desk.items.filter(x => x !== it); save(); renderDesk(); }, 'throw away'));
-  makeDraggable(node, it, ev => focusEditable(txt, ev));
-  stationery.append(node);
-}
-function renderCard(it, style) {
-  const node = el('div', { class: 'card', style });
-  const week = weekOf(cursor);
-  node.append(el('div', { class: 'card-title' }, `week of ${shortDate(week[0])}`));
-  for (const k of week) {
-    const d = state.days[k];
-    const open = d ? d.todos.filter(t => !t.done).length : 0;
-    const bits = [];
-    if (d?.title) bits.push(d.title);
-    if (d?.blocks.length) bits.push(`${d.blocks.length} block${d.blocks.length > 1 ? 's' : ''}`);
-    if (open) bits.push(`${open} todo${open > 1 ? 's' : ''}`);
-    const onSpread = surface === 'planner' && (k === cursor || (!onePage() && k === addDays(cursor, 1)));
-    const row = button([el('span', { class: 'card-day' }, dayLabel(k)), el('span', { class: 'card-sum' }, bits.join(' · '))],
-      () => setMode('day', k), { class: `card-row${onSpread ? ' on' : ''}${k === todayKey() ? ' today' : ''}` });
-    row.addEventListener('pointerdown', e => e.stopPropagation());
-    node.append(row);
-  }
-  makeDraggable(node, it);
-  stationery.append(node);
+/* tap a day to add: the same card as an event, which can also become a todo or an all-day line */
+function addTo(key) {
+  const b = { id: uid(), start: 9, end: 10, title: '', color: state.settings.color };
+  fresh.add(b.id); dayData(key).blocks.push(b);
+  openBlockEditor(key, b, { kinds: true });
 }
 
 /* ================= notebooks ================= */
@@ -1515,7 +1441,7 @@ function renderGratitude() {
     head({ num: String(date.getFullYear()), stack: ['GRATITUDE', 'ONE STRIPE PER PART OF THE DAY'] }), yearPixels(date.getFullYear(), key));
   const today = gratitudeToday(key);
   if (phone.matches) {
-    // one month strip below today's page; "year view" shows the whole year
+    // one month strip right under today's mood; "year view" shows the whole year
     const strip = el('div', { class: 'pixels month-strip' });
     const days = new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate();
     for (let d = 1; d <= 31; d++) {
@@ -1525,7 +1451,9 @@ function renderGratitude() {
       if (bar) cell.style.background = stripes(bar, 180);
       strip.append(cell);
     }
-    today.insertBefore(el('div', {}, label(`${MONTHS[date.getMonth()]} · one stripe per part of the day`), strip), today.querySelector('.evening'));
+    today.querySelector('.mood-picker').after(strip);
+    strip.setAttribute('role', 'group');
+    strip.setAttribute('aria-label', `Moods in ${MONTHS[date.getMonth()]}`);
   }
   book.dataset.cover = 'gratitude';
   if (onePage()) { book.className = 'book single'; book.append(phone.matches && yearView ? yearPage : today); }
@@ -1795,9 +1723,6 @@ function renderMorning() {
           const k = days[list[0].item], d = fromKey(k);
           num.textContent = String(d.getDate()); num.classList.toggle('today', k === today);
           dow.textContent = WEEKDAYS[d.getDay()]; month.textContent = otherMonth(k);
-          // The bar names the morning the open spread starts on.
-          const range = document.querySelector('.bar .range'), prev = leaf.previousElementSibling;
-          if (range && !leaf.classList.contains('off') && (!prev || prev.classList.contains('off'))) range.textContent = `${upperDate(k)}, ${d.getFullYear()}`;
         },
       };
     },
@@ -1920,7 +1845,7 @@ function renderShelf() {
   }
   shelfEl.append(el('h1', { class: 'shelf-title mono' }, 'dayblock'), pile, stickyFile());
 }
-function noteTint(note) { return note.dest === 'catchall' ? 'rgba(255,255,255,.62)' : `color-mix(in oklch, var(--pen-${BOOKS[note.dest]?.pen || 'bone'}) 62%, rgba(255,255,255,.72))`; }
+function noteTint(note) { return note.dest === 'catchall' ? 'color-mix(in srgb, #fbea7e 55%, white)' : `color-mix(in oklch, var(--pen-${BOOKS[note.dest]?.pen || 'bone'}) 62%, rgba(255,255,255,.72))`; }
 function stickyFile() {
   const file = el('div', { class: 'file' });
   const recent = state.quickNotes.slice(-5).reverse();
@@ -1947,13 +1872,13 @@ const noteAt = iso => {
   return upperDate(k);
 };
 function whereOf(note) {
-  if (note.sorting) return 'SORTING…';
-  if (note.dest === 'catchall') return 'STICKY FILE · NOT FILED YET';
+  if (note.sorting) return 'sorting…';
+  if (note.dest === 'catchall') return '';
   const at = Number.isFinite(note.time) && note.section === 'time block' ? `${fmtTime(note.time)} ${note.time < 12 ? 'AM' : 'PM'}` : '';
   const count = note.ref?.items?.length;
   const when = count ? [repeatLabel(note), at, `${count} ${count === 1 ? 'DAY' : 'DAYS'}`].filter(Boolean).join(' · ')
     : note.date ? [dayLabel(note.date), at].filter(Boolean).join(' · ') : '';
-  return `FILED UNDER ${[BOOKS[note.dest].name, note.section, when].filter(Boolean).join(' · ')}`.toUpperCase();
+  return [BOOKS[note.dest].name, note.section, when.toLowerCase()].filter(Boolean).join(' · ');
 }
 // "every wed until dec 31", "every other day from sep 24"
 function repeatLabel(note) {
@@ -1999,13 +1924,13 @@ function renderStack() {
   const notes = [...state.quickNotes].sort((a, b) => (a.at || '').localeCompare(b.at || ''));
   const last = notes.length - 1;
   const sel = stackSel ?? last;
-  const PK = 64, H = 180, OPEN = 236;
+  const PK = 64, H = 150, OPEN = 172;
   const extra = sel < last ? OPEN - PK : OPEN - H;
   const inner = el('div', { class: 'stack-inner', style: `height:${Math.max(0, last) * PK + OPEN + 20 + (sel < last ? extra - (OPEN - H) : 0)}px` });
   notes.forEach((note, i) => {
     const open = i === sel, filed = note.dest !== 'catchall';
     const card = el('article', { class: `stack-card${filed ? '' : ' unsorted'}${open ? ' open' : ''}${note.done ? ' done' : ''} hl-${BOOKS[note.dest]?.pen || 'bone'}`,
-      style: `top:${i * PK + (i > sel ? extra : 0)}px;height:${open ? OPEN : H}px;z-index:${i + 1};--r:${open ? 0 : [-.6, .5, -.3, .7, -.5, .4][i % 6]}deg;--dot:${BOOKS[note.dest]?.cover || '#b9b6ae'}`,
+      style: `top:${i * PK + (i > sel ? extra : 0)}px;height:${open ? OPEN : H}px;z-index:${i + 1};--r:${open ? 0 : [-.6, .5, -.3, .7, -.5, .4][i % 6]}deg`,
       tabindex: 0, 'aria-label': `Quick note: ${note.original}` });
     card.onclick = e => { if (e.target.closest('button, select')) return; stackSel = open ? null : i; renderStack(); };
     card.onkeydown = e => { if (e.target === card && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); card.click(); } };
@@ -2013,27 +1938,26 @@ function renderStack() {
     const move = el('select', { 'aria-label': filed ? 'Move to another book' : 'File in a book' }, el('option', { value: '' }, filed ? 'move' : 'file in…'), MOVES.map(([v, t]) => el('option', { value: v }, t)));
     move.onchange = () => { const [bookKey, section] = move.value.split('|'); if (bookKey) moveNote(note, bookKey, section); };
     const actions = [move];
-    if (filed) actions.push(button('restore', () => restoreNote(note)));
+    if (filed) actions.push(button('take back out', () => restoreNote(note)));
     else {
-      actions.push(button(note.done ? 'reopen' : 'done', () => { note.done = !note.done; sfx(note.done ? 'tick' : 'untick'); save(); renderStack(); }));
+      actions.push(iconButton('check', note.done ? 'not done after all' : 'done', () => { note.done = !note.done; sfx(note.done ? 'tick' : 'untick'); save(); renderStack(); }, { 'aria-pressed': String(!!note.done) }));
       if (canSort()) actions.push(button('sort', () => sortNote(note)));
     }
-    actions.push(button('delete', () => deleteQuickNote(note), { 'aria-label': filed ? 'Delete sticky; keep its notebook entry' : 'Delete sticky' }));
+    actions.push(el('span', { class: 'grow' }), iconButton('trash', filed ? 'throw the sticky away, its entry stays' : 'throw away', () => deleteQuickNote(note)));
     card.append(el('div', { class: 'stack-top' }, el('span', { class: 'stack-text' }, note.original), el('span', { class: 'stack-at' }, noteAt(note.at))),
       el('div', { class: 'stack-meta' },
-        el('span', { class: 'stack-where' }, whereOf(note)),
-        el('div', { class: 'stack-line' }, el('span', { class: 'saved' }, filed ? (changed ? `saved as “${note.stored}”` : 'kept as written') : (note.note || 'as you wrote it')),
-          filed ? button(linkOf(note), () => openFiled(note), { class: 'open-link' }) : null),
+        whereOf(note) ? el('div', { class: 'stack-line' }, filed ? button(`${whereOf(note)} ↗`, () => openFiled(note), { class: 'open-link', title: linkOf(note).replace(' ↗', '') }) : whereOf(note),
+          changed ? el('span', { class: 'saved' }, `as “${note.stored}”`) : null) : null,
         el('div', { class: 'stack-line stack-actions' }, actions)));
     inner.append(card);
   });
-  const scroll = el('div', { class: 'stack-scroll' }, notes.length ? [inner, el('p', { class: 'stack-count mono' }, `${notes.length} ${notes.length === 1 ? 'sticky' : 'stickies'}`)] : el('p', { class: 'stack-empty' }, 'no quick notes yet'));
+  const scroll = el('div', { class: 'stack-scroll' }, notes.length ? inner : el('p', { class: 'stack-empty' }, 'no quick notes yet'));
   let ty = 0;
   scroll.addEventListener('wheel', e => { if (e.deltaY < -8 && scroll.scrollTop <= 0) closeStack(); }, { passive: true });
   scroll.addEventListener('touchstart', e => { ty = e.touches[0].clientY; }, { passive: true });
   scroll.addEventListener('touchmove', e => { if (scroll.scrollTop <= 0 && e.touches[0].clientY - ty > 60) closeStack(); }, { passive: true });
   const top = stackEl.querySelector('.stack-scroll')?.scrollTop;
-  stackEl.replaceChildren(button(el('span', { class: 'mono' }, 'go back'), () => closeStack(), { class: 'stack-handle', 'aria-label': 'Put stickies back' }), scroll);
+  stackEl.replaceChildren(button('‹ shelf', () => closeStack(), { class: 'stack-handle', 'aria-label': 'Put stickies back' }), scroll);
   if (top != null) scroll.scrollTop = top;
 }
 
@@ -2156,21 +2080,31 @@ function openQuickNote() {
   closePopover();
   closeStickers();
   quickEl.hidden = false;
+  document.body.classList.add('noting');
   sfx('rustle');
   quickText.value = state.quickDraft || '';
   quickPut.classList.toggle('ready', !!quickText.value.trim());
   quickText.focus();
 }
-function closeQuickNote() { quickEl.hidden = true; }
+const toggleQuickNote = () => (quickEl.hidden ? openQuickNote() : closeQuickNote());
+function closeQuickNote() { quickEl.hidden = true; document.body.classList.remove('noting'); }
 quickText.oninput = () => { state.quickDraft = quickText.value; save(); quickPut.classList.toggle('ready', !!quickText.value.trim()); };
 quickText.onkeydown = e => { if (e.key === 'Escape') closeQuickNote(); };
+$('#quickClose').append(icon('close'));
 $('#quickClose').onclick = closeQuickNote;
 quickPut.onclick = putAway;
 let toastTimer;
-function toast(text) {
+// A short word at the top of the page. With an undo it stays a little longer, and sits
+// inside an open card, since nothing outside a card can be pressed.
+function toast(text, undo, host) {
   const t = $('#toast');
-  t.textContent = text; t.classList.add('show');
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 1800);
+  (host?.open ? host : document.body).append(t);
+  host?.addEventListener('close', () => document.body.append(t), { once: true });
+  const hide = () => { t.classList.remove('show', 'can-undo'); };
+  t.replaceChildren(text, ...(undo ? [button('undo', () => { hide(); undo(); })] : []));
+  t.classList.toggle('can-undo', !!undo);
+  t.classList.add('show');
+  clearTimeout(toastTimer); toastTimer = setTimeout(hide, undo ? 10000 : 1800);
 }
 function putAway() {
   const text = quickText.value.trim();
@@ -2179,7 +2113,7 @@ function putAway() {
   state.quickNotes.push(note);
   state.quickDraft = ''; quickText.value = '';
   closeQuickNote(); save(); sfx('whoosh');
-  toast('put on the stack');
+  toast('in your stickies, on the shelf');
   if (canSort()) sortNote(note);
   else if (surface === 'shelf') render();
 }
@@ -2236,8 +2170,11 @@ function restoreNote(note) {
   save(); renderStack(); render();
 }
 function deleteQuickNote(note) {
-  const filed = note.dest !== 'catchall';
-  if (!confirm(filed ? 'Delete this sticky? Its entry in the notebook will stay.' : 'Delete this sticky?')) return;
+  toast(note.dest !== 'catchall' ? 'sticky thrown away · its entry stays' : 'sticky thrown away', () => {
+    state.quickNotes.push(note); save();
+    if (!stackEl.hidden) renderStack();
+    if (surface === 'shelf') renderShelf();
+  });
   state.quickNotes = state.quickNotes.filter(item => item.id !== note.id);
   stackSel = null;
   save();
@@ -2615,43 +2552,49 @@ function signInNudge() {
   onboardEl.querySelector('button').focus();
 }
 /* ================= the bottom bar ================= */
+// "today" rests while today is already on the page.
+function atToday() {
+  if (surface !== 'planner') return bookDay === todayKey() && !(surface === 'morning' && flowing?.can(1));
+  if (isMonth()) return cursor.slice(0, 7) === todayKey().slice(0, 7);
+  return isWeek() ? weekStart(cursor) === weekStart(todayKey()) : cursor === todayKey();
+}
 function renderBar() {
   const items = [];
   const b = (text, fn, attrs = {}) => button(text, fn, attrs);
   const grow = () => el('span', { class: 'grow' });
-  const quick = () => b('quick note', openQuickNote, { class: 'quick-pill' });
-  const stickers = () => surface === 'shelf' ? null : b(phone.matches ? el('img', { src: stickerSrc('hello'), alt: '', draggable: 'false' }) : 'stickers', toggleStickers, { class: 'sticker-pill', 'aria-label': 'Sticker sheet' });
-  // Only the books that use hours carry settings; everything else lives on the shelf.
-  const settings = () => phone.matches || !['shelf', 'planner', 'daybook'].includes(surface) ? null : b('settings', toggleSettings, { class: 'settings-btn', 'aria-expanded': String(settingsOpen) });
-  const shelfBtn = () => b('shelf', () => { surface = 'shelf'; closeAddSheet(); sfx('close'); render(); }, { class: 'first' });
+  // Places on the left, in words. On the right two quiet icons that say their name when you reach for them, then the quick note.
+  const tool = (name, text, fn, attrs = {}) => iconButton(name, text, fn, { class: 'icon-btn tool', title: null, 'data-tip': text, ...attrs });
+  const quick = () => b(el('span', {}, 'quick note'), toggleQuickNote, { class: 'note-tab' });   // a real post-it, tucked into the corner
+  const stickers = () => surface === 'shelf' ? null : tool('sticker', 'stickers', toggleStickers, { class: 'icon-btn tool sticker-pill' });
+  const settings = () => phone.matches && surface !== 'shelf' ? null : tool('sliders', 'settings', toggleSettings, { 'aria-expanded': String(settingsOpen) });
+  const shelfBtn = () => b('shelf', () => { surface = 'shelf'; sfx('close'); render(); }, { class: 'first' });
   const dbAt = daybookChunks.findIndex(c => c.includes(daybookAt));
   const flipping = surface === 'daybook', inMorning = flipping && daybookAt === 'morning' ? flowing : null;
-  const dates = () => [b('‹', () => navigate(-1), { class: 'arrow', 'aria-label': flipping ? 'Previous page' : 'Previous', title: flipping ? 'previous page (←)' : 'previous (←)', disabled: flipping && dbAt <= 0 && !inMorning?.can(-1) }), b('today', goToday, { class: 'strong' }),
-    b('›', () => navigate(1), { class: 'arrow', 'aria-label': flipping ? 'Next page' : 'Next', title: flipping ? 'next page (→)' : 'next (→)', disabled: flipping && dbAt >= daybookChunks.length - 1 && !inMorning?.can(1) }), flipping ? null : el('span', { class: 'range' }, rangeText())];
+  const dates = () => [b('‹', () => navigate(-1), { class: 'arrow', 'aria-label': flipping ? 'Previous page' : 'Previous', title: flipping ? 'previous page (←)' : 'previous (←)', disabled: flipping && dbAt <= 0 && !inMorning?.can(-1) }), b('today', goToday, { class: 'strong', disabled: atToday() }),
+    b('›', () => navigate(1), { class: 'arrow', 'aria-label': flipping ? 'Next page' : 'Next', title: flipping ? 'next page (→)' : 'next (→)', disabled: flipping && dbAt >= daybookChunks.length - 1 && !inMorning?.can(1) })];
   const primary = (text, fn) => phone.matches && text ? b(text, fn) : null;
   switch (surface) {
     case 'shelf':
-      if (phone.matches) items.push(b('settings', toggleSettings, { class: 'settings-btn', 'aria-expanded': String(settingsOpen) }));
-      else items.push(grow(), stickers(), quick(), settings());
+      items.push(grow(), settings(), quick());
       break;
-    case 'planner': items.push(shelfBtn(), ...dates(), grow(), stickers(), quick(), settings()); break;
+    case 'planner': items.push(shelfBtn(), ...dates(), grow(), stickers(), settings(), quick()); break;
     case 'ideas': case 'recipes': {
       const back = onePage() && detail ? b(`‹ ${BOOKS[surface].name}`, () => { detail = false; render(); }) : null;
       const item = surface === 'ideas' ? state.trackers.ideas.find(x => x.id === selection.ideas) : state.trackers.recipes.find(x => x.id === selection.recipes);
       const action = !detail ? primary(surface === 'ideas' ? '+ new idea' : '+ add recipe', surface === 'ideas' ? newIdea : addRecipe)
         : surface === 'recipes' ? null : item ? primary(item.archived ? 'restore' : 'archive', () => { item.archived = !item.archived; detail = false; save(); render(); }) : null;
-      items.push(shelfBtn(), back, grow(), action, stickers(), quick(), settings()); break;
+      items.push(shelfBtn(), back, grow(), action, stickers(), settings(), quick()); break;
     }
-    case 'reading': items.push(shelfBtn(), grow(), primary('+ add book', addBook), stickers(), quick(), settings()); break;
+    case 'reading': items.push(shelfBtn(), grow(), primary('+ add book', addBook), stickers(), settings(), quick()); break;
     case 'journal': {
       const item = state.trackers.reading.find(x => x.id === journalId);
       const siblings = state.trackers.reading.filter(x => !!x.archived === !!item?.archived);
       const next = siblings[siblings.indexOf(item) + 1];
-      items.push(shelfBtn(), b('‹ book log', () => { journalId = null; surface = 'reading'; render(); }), grow(), next ? primary('next ›', () => { journalId = next.id; render(); }) : null, stickers(), quick(), settings()); break;
+      items.push(shelfBtn(), b('‹ book log', () => { journalId = null; surface = 'reading'; render(); }), grow(), next ? primary('next ›', () => { journalId = next.id; render(); }) : null, stickers(), settings(), quick()); break;
     }
-    case 'gratitude': items.push(shelfBtn(), ...dates(), grow(), primary(yearView ? 'day' : 'year', () => { yearView = !yearView; render(); }), stickers(), quick(), settings()); break;
-    case 'morning': items.push(shelfBtn(), ...dates(), grow(), stickers(), quick(), settings()); break;
-    case 'daybook': items.push(shelfBtn(), ...dates(), grow(), stickers(), quick(), settings()); break;
+    case 'gratitude': items.push(shelfBtn(), ...dates(), grow(), primary(yearView ? 'day' : 'year', () => { yearView = !yearView; render(); }), stickers(), settings(), quick()); break;
+    case 'morning': items.push(shelfBtn(), ...dates(), grow(), stickers(), settings(), quick()); break;
+    case 'daybook': items.push(shelfBtn(), ...dates(), grow(), stickers(), settings(), quick()); break;
   }
   bar.replaceChildren(...items.filter(Boolean));
 }
@@ -2660,17 +2603,17 @@ function renderBar() {
 function frame() {
   const barH = phone.matches ? 56 : 52;
   const navH = phone.matches ? 48 : 30 + 16;
-  // The day book has no strip above it, so its paper takes that room.
-  const height = Math.max(320, innerHeight - barH - (surface === 'daybook' && !phone.matches ? 44 : navH + 12));
-  const fit = window.DayblockLayout.fitBook({ width: innerWidth, paperHeight: height, single: onePage(), phone: phone.matches, marginRequested: !!prefs().margin });
   const wide = surface === 'planner' && (isWeek() || isMonth());
-  const width = phone.matches ? innerWidth - 20 : wide ? Math.min(innerWidth - 48 - (prefs().margin && innerWidth - 304 >= 900 ? 256 : 0), onePage() ? 760 : 1180) : Math.min(fit.width, onePage() ? 640 : 1120);
+  let height = Math.max(320, innerHeight - barH - (surface === 'daybook' && !phone.matches ? 44 : navH + 12));
+  // One book, one size: a week or a month is written across the same two pages as a day.
+  const fit = window.DayblockLayout.fitBook({ width: innerWidth, paperHeight: height, single: onePage() && !wide, phone: phone.matches });
+  let width = phone.matches ? innerWidth - 20 : fit.width;
   // The day book binder's cloth needs 60px beside the same paper.
-  const width2 = surface === 'daybook' && !phone.matches ? Math.min(width, innerWidth - 48 - 60) : width;
-  // The margin only takes genuinely spare room; the paper never shrinks for it.
-  const margin = !phone.matches && !!prefs().margin && innerWidth - 48 >= width2 + 256;
-  bookFrame = { ...fit, width: width2, height, margin };
-  scene.style.setProperty('--book-paper-width', `${width2}px`);
+  if (surface === 'daybook' && !phone.matches) width = Math.min(width, innerWidth - 48 - 60);
+  // Paper keeps the shape of paper: a very tall window leaves desk around it instead of stretching it.
+  if (!phone.matches) height = Math.min(height, Math.round(width / (onePage() && !wide ? 1 : 2) / .6));
+  bookFrame = { ...fit, width, height };
+  scene.style.setProperty('--book-paper-width', `${width}px`);
   scene.style.setProperty('--book-paper-height', `${height}px`);
 }
 function render() {
@@ -2686,31 +2629,20 @@ function render() {
   const shelfOpen = surface === 'shelf';
   shelfEl.hidden = !shelfOpen;
   scene.hidden = shelfOpen;
-  if (shelfOpen) { renderShelf(); b.classList.remove('margin-open'); return; }
+  if (shelfOpen) { renderShelf(); return; }
 
   const planner = surface === 'planner';
-  $('.book-navigation').hidden = surface === 'daybook';
-  $('.book-tabs').hidden = !planner;
-  $('.book-tabs').parentElement.style.justifyContent = planner ? '' : 'flex-end';
+  $('.book-navigation').hidden = !planner;
   document.querySelectorAll('[data-mode]').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.mode === state.settings.mode)));
-  document.querySelectorAll('.paper-controls [data-paper]').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.paper === paperMode())));
   frame();
-  const margin = marginVisible();
-  b.classList.toggle('margin-open', margin);
-  const toggle = $('#toggleMargin');
-  toggle.hidden = ['settings', 'daybook'].includes(surface);
-  toggle.setAttribute('aria-pressed', String(margin));
-  toggle.dataset.tucked = String(!!prefs().margin && !margin);
-  toggle.title = prefs().margin && !margin ? 'the desk is tucked away to keep the book full size. it comes back when there is room.' : 'your stickies and week card beside the book';
-
   book.replaceChildren();
   flowing = null;
   book.removeAttribute('data-cover');
   switch (surface) {
     case 'planner':
       book.dataset.cover = 'planner';
-      if (isWeek()) { book.className = 'book wide'; renderWeek(); }
-      else if (isMonth()) { book.className = 'book wide'; renderMonth(); }
+      if (isWeek()) { book.className = 'book wide spread'; renderWeek(); }
+      else if (isMonth()) { book.className = 'book wide spread'; renderMonth(); }
       else {
         book.className = `book ${onePage() ? 'single' : 'spread'}${unfoldNext ? ' unfold' : ''}`;
         book.append(renderDayPage(cursor, { mini: onePage() }));
@@ -2723,11 +2655,9 @@ function render() {
     case 'journal': renderJournal(); break;
     case 'gratitude': renderGratitude(); break;
     case 'recipes': renderRecipes(); break;
-    case 'morning': renderMorning(); break;
+    case 'morning': renderMorning(); renderBar(); break;
     case 'daybook': renderDayBook(); renderBar(); break;
   }
-  stationery.hidden = !margin;
-  if (margin) renderDesk();
   placeStickers();
   if (surface === 'shelf') closeStickers();
 }
@@ -2738,7 +2668,6 @@ document.addEventListener('keydown', e => {
   if (!stackEl.hidden) closeStack();
   else if (settingsOpen) closeSettings();
   else if (!quickEl.hidden) closeQuickNote();
-  else if (addSheetKey) closeAddSheet();
 });
 phone.addEventListener('change', () => render());
 let resizeTimer;
