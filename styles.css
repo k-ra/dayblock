@@ -69,9 +69,10 @@ body {
   -webkit-font-smoothing: antialiased;
   overflow: hidden;
 }
-/* the desk is covered in linen: one woven tile over the colour, here and again under the entrance's light */
-body::before, .sun.on-desk::after { content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none; background: url("./textures/linen.webp") 50% 0 / 510px; }
-.sun.on-desk::after { position: absolute; z-index: 0; }
+/* the desk is covered in linen: one woven tile over the colour, here and again at the entrance */
+body::before, .onboarding::before { content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none; background: url("./textures/linen.webp") 50% 0 / 510px; }
+.onboarding::before { position: absolute; z-index: 0; transition: opacity .6s; }
+.onboarding.leaving:not(.greeting)::before { opacity: 0; }
 body.dragging, body.dragging * { user-select: none; cursor: grabbing !important; }
 button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; letter-spacing: inherit; }
 button:disabled { cursor: default; }
@@ -832,29 +833,12 @@ dialog::backdrop { background: rgba(51, 51, 51, .25); }
 .stack-actions .icon-btn:last-child { margin-right: -6px; }
 .stack-empty { text-align: center; color: var(--ink-2); font-size: 13px; margin-top: 30vh; }
 
-/* ---------- the entrance: a translucent note in window light ---------- */
+/* ---------- the entrance: a translucent note on the desk ---------- */
 @property --note { syntax: '<color>'; inherits: true; initial-value: #fbea7e; }
 .bar { transition: opacity .6s; }
 body.entering .bar { opacity: 0; }
-.onboarding { --shade: color-mix(in srgb, var(--desk), #75664a 11%); position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; padding: 24px 16px; overflow: hidden; background: var(--shade); transition: background-color .8s; }
+.onboarding { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; padding: 24px 16px; overflow: hidden; background: var(--desk); transition: background-color .8s; }
 .onboarding.leaving { background: transparent; pointer-events: none; }
-/* the panes are the light; the leaves are the colour of the shade, so they only show where light falls */
-.sun { position: absolute; inset: -4%; pointer-events: none; transition: opacity .6s; }
-.sun svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-.sun .panes { color: var(--lit); }
-.sun .leaves { color: var(--shade); will-change: transform; }
-.sun.on-desk { --lit: color-mix(in srgb, color-mix(in srgb, var(--desk), white 62%), #fff3d6 26%); }
-/* close to the window the edges are crisp; further in they melt */
-.sun .near { filter: blur(2.5px); -webkit-mask-image: linear-gradient(200deg, #000 18%, transparent 62%); mask-image: linear-gradient(200deg, #000 18%, transparent 62%); }
-.sun .far { filter: blur(11px); -webkit-mask-image: linear-gradient(200deg, transparent 12%, #000 58%, rgba(0, 0, 0, .55)); mask-image: linear-gradient(200deg, transparent 12%, #000 58%, rgba(0, 0, 0, .55)); }
-.sun .back { filter: blur(8px); opacity: .7; transform-origin: 92% 18%; animation: sway 11s ease-in-out infinite alternate; }
-.sun .front { filter: blur(3px); opacity: .95; transform-origin: 88% 0; animation: sway 8s -3s ease-in-out infinite alternate; }
-@keyframes sway { from { transform: rotate(-.7deg); } 45% { transform: rotate(.5deg) translate(2px, 1px); } to { transform: rotate(1.3deg) translate(-3px, 2px); } }
-/* the same light on the note, a step closer to the window. mid grey leaves a surface as it is */
-.sun.on-note { --lit: #fff; --shade: #808080; isolation: isolate; background: #808080; mix-blend-mode: soft-light; opacity: .38; transform: translate(-7px, -9px); }
-.onboarding.leaving:not(.greeting) .sun { opacity: 0; }
-.onboarding.leaving:not(.greeting) .leaves { opacity: 0; transition: opacity .2s; }
-
 .postit {
   --tilt: -1.6deg;
   position: relative; display: flex; flex-direction: column; width: min(400px, calc(100vw - 40px)); min-height: 410px; padding: 70px 38px 28px; font-size: 16px; line-height: 1.4;
@@ -862,9 +846,8 @@ body.entering .bar { opacity: 0; }
   background: linear-gradient(color-mix(in srgb, var(--note) 84%, transparent) 0 46px, color-mix(in srgb, var(--note) 62%, transparent) 47px, color-mix(in srgb, var(--note) 52%, transparent) 70%, color-mix(in srgb, color-mix(in srgb, var(--note) 70%, white) 58%, transparent));
   -webkit-backdrop-filter: blur(12px) saturate(1.3); backdrop-filter: blur(12px) saturate(1.3);
   border-radius: 2px 2px 4px 30px / 2px 2px 4px 9px;
-  /* the light comes from the upper right, so the shade gathers down and to the left: tight where
-     the gum holds it, longer under the free end, and tinted by the light that passes through */
-  box-shadow: inset 0 0 0 .5px rgba(255, 255, 255, .45), inset 0 1px 0 rgba(255, 255, 255, .6), 0 .5px 1px rgba(74, 62, 30, .16), -2px 3px 4px -1px rgba(74, 62, 30, .1), -7px 13px 16px -9px rgba(74, 62, 30, .26), -20px 36px 40px -20px color-mix(in srgb, var(--note) 55%, rgba(84, 70, 34, .6));
+  /* a quiet shadow, a little longer under the free end */
+  box-shadow: inset 0 0 0 .5px rgba(255, 255, 255, .45), inset 0 1px 0 rgba(255, 255, 255, .6), 0 .5px 1px rgba(74, 62, 30, .16), -2px 3px 4px -1px rgba(74, 62, 30, .1), -5px 12px 18px -10px rgba(74, 62, 30, .22), -10px 26px 34px -20px rgba(74, 62, 30, .28);
   transform: rotate(var(--tilt)); transition: --note .7s ease; animation: drop .8s var(--ease) backwards;
 }
 .postit.tinted { --note: color-mix(in oklch, var(--pen) 86%, white); }
@@ -900,7 +883,7 @@ body.entering .bar { opacity: 0; }
 
 /* welcome back: the same note, smaller */
 .onboarding.greeting { cursor: pointer; transition: opacity .6s ease; }
-.onboarding.greeting.leaving { opacity: 0; background: var(--shade); }
+.onboarding.greeting.leaving { opacity: 0; background: var(--desk); }
 .postit.welcome { width: min(350px, calc(100vw - 40px)); min-height: 200px; padding: 70px 34px 28px; }
 .postit.welcome p { margin: 0; }
 .postit.welcome .hello { font-size: 27px; font-weight: 300; letter-spacing: -.02em; line-height: 1.25; }

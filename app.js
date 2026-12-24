@@ -2404,42 +2404,14 @@ const STAY_LOCAL = 'dayblock.stay-local.v1';     // chose "stay on this device" 
 let onboarding = false, greeting = false, greetingRun = 0, nudgedOnOpen = false;
 const onboardEl = $('#onboarding');
 const onboard = { name: '', local: false, picked: '' };
-// The entrance is a sheet of translucent note paper on a bare desk, in the light of
-// a window. The boxes are drawn and ticked by hand.
+// The entrance is a sheet of translucent note paper on a bare desk. The boxes are
+// drawn and ticked by hand.
 const penBox = (on = false, fresh = false) => {
   const n = el('span', { class: `pen-box${on ? ' on' : ''}${fresh ? ' fresh' : ''}`, 'aria-hidden': 'true' });
   n.innerHTML = '<svg viewBox="0 0 24 24"><path d="M12.4 3.4C7 2.8 3.300 6.600 3.300 12c0 5.300 3.500 8.900 8.800 8.800 5.200-.1 8.700-3.800 8.600-9C20.600 6.900 17 3.200 11 3.700"/><path class="tick" pathLength="1" d="M7.400 12.200c1.700 1.200 2.900 2.600 3.800 4.400C13.200 11.400 16.900 6.600 22.600 2.600"/></svg>';
   return n;
 };
-// The light of a window falling across a surface: panes that widen and soften the
-// further they land, and a branch outside that moves a little. It is drawn twice, on
-// the desk and again on the note, so the note sits in the same light.
-function windowLight(where) {
-  const [tl, tr, br, bl] = [[250, -170], [800, -250], [1130, 850], [430, 1010]];
-  const at = (u, v) => {
-    const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
-    return mix(mix(tl, tr, u), mix(bl, br, u), v).map(n => n.toFixed(1)).join(' ');
-  };
-  const COLS = [[0, .475], [.525, 1]], ROWS = [[0, .235], [.262, .487], [.513, .738], [.765, 1]];
-  const panes = COLS.flatMap(([u0, u1]) => ROWS.map(([v0, v1]) => `M${at(u0, v0)}L${at(u1, v0)}L${at(u1, v1)}L${at(u0, v1)}Z`)).join('');
-  // One twig: a bent stem with leaves on alternate sides, each a little different.
-  const twig = (x, y, turn, size, n) => {
-    let leaves = '';
-    for (let i = 0; i < n; i++) {
-      const t = (i + 1) / n, px = 210 * t, py = 46 * t * t, side = i % 2 ? 1 : -1;
-      const len = (46 - 16 * t) * (1 + .16 * Math.sin(i * 2.3)), fat = len * (.3 + .05 * Math.cos(i * 1.7));
-      leaves += `<path transform="translate(${px.toFixed(1)} ${py.toFixed(1)}) rotate(${(24 * t + side * (48 - 14 * t) + 9 * Math.sin(i * 3.1)).toFixed(1)})" d="M0 0C${(len * .3).toFixed(1)} ${(-fat).toFixed(1)} ${(len * .75).toFixed(1)} ${(-fat * .8).toFixed(1)} ${len.toFixed(1)} 0C${(len * .7).toFixed(1)} ${(fat * .7).toFixed(1)} ${(len * .3).toFixed(1)} ${(fat * .8).toFixed(1)} 0 0Z"/>`;
-    }
-    return `<g transform="translate(${x} ${y}) rotate(${turn}) scale(${size})"><path d="M-60 -8Q90 -4 212 47" fill="none" stroke="currentColor" stroke-width="2.6"/>${leaves}</g>`;
-  };
-  const svg = (cls, inner) => `<svg class="${cls}" viewBox="0 0 1200 800" preserveAspectRatio="xMidYMid slice" fill="currentColor">${inner}</svg>`;
-  const n = el('div', { class: `sun ${where}`, 'aria-hidden': 'true' });
-  n.innerHTML = svg('panes near', `<path d="${panes}"/>`) + svg('panes far', `<path d="${panes}"/>`)
-    + svg('leaves back', twig(1010, 60, 148, 1.5, 11) + twig(1090, 330, 166, 1.35, 10))
-    + svg('leaves front', twig(980, -30, 138, 1.5, 12) + twig(1120, 190, 158, 1.2, 11));
-  return n;
-}
-const showNote = note => onboardEl.replaceChildren(windowLight('on-desk'), note, windowLight('on-note'));
+const showNote = note => onboardEl.replaceChildren(note);
 const longDay = date => `${WEEKDAYS[date.getDay()]}, ${MONTHS[date.getMonth()].toLowerCase()} ${date.getDate()}`;
 function renderOnboarding() {
   document.body.classList.add('entering');
