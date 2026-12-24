@@ -114,6 +114,9 @@ const ICONS = {
   close: '<path d="M5.8 5.8l8.4 8.4M14.2 5.8l-8.4 8.4"/>',
   // The tools on the bottom bar: a sticker with its corner peeling, two sliders.
   sticker: '<path d="M16.3 9.8A6.3 6.3 0 1 0 9.8 16.3c.5 0 .9-.2 1.2-.5l4.8-4.8c.3-.3.5-.7.5-1.2ZM10.5 16.1c-.4-3.6 1.9-5.9 5.6-5.6M7.7 7.9v.5M11.5 7.9v.5"/>',
+  // A speaker: two waves while something can be heard, a small cross when all is quiet.
+  sound: '<path d="M3.6 8v4h2.700l3.700 3V5L6.300 8zM12.700 7.700a3.300 3.300 0 0 1 0 4.600M14.900 5.600a6.300 6.300 0 0 1 0 8.800"/>',
+  quiet: '<path d="M3.600 8v4h2.700l3.700 3V5L6.300 8zM13 8.200l3.600 3.600M16.600 8.200 13 11.800"/>',
   sliders: '<path d="M3.8 6.6h5.9M13.7 6.6h2.5M3.8 13.4h2.5M10.3 13.4h5.9"/><circle cx="11.7" cy="6.6" r="2"/><circle cx="8.3" cy="13.4" r="2"/>',
   sun: '<circle cx="10" cy="10" r="3.4"/><path d="M10 2.8v1.7M10 15.5v1.7M2.8 10h1.7M15.5 10h1.7M4.9 4.9l1.2 1.2M13.9 13.9l1.2 1.2M4.9 15.1l1.2-1.2M13.9 6.1l1.2-1.2"/>',
   moon: '<path d="M15.8 11.9A6.3 6.3 0 0 1 8.1 4.2a6.3 6.3 0 1 0 7.7 7.7Z"/>',
@@ -2306,8 +2309,7 @@ function mainSheet(s) {
         el('span', { class: 'pad-sep' }, '–'),
         step('‹', 'workEnd', -1, 'End earlier'), el('span', { class: 'pad-hour' }, fmtHour(s.workEnd)), step('›', 'workEnd', 1, 'End later')),
       padRow('weeks start', padChoices('Week starts on', [['mon', 'mon'], ['sat', 'sat'], ['sun', 'sun']], s.weekStart, v => { s.weekStart = v; })),
-      padRow('paper', padChoices('Writing paper', [['lines', 'lined'], ['dots', 'dots'], ['blank', 'blank']].map(([v, t]) => [v, t, paper(v)]), s.ruling, v => { s.ruling = v; })),
-      padRow('sounds', padChoices('Sounds', [['on', 'on'], ['off', 'off']], s.sounds === false ? 'off' : 'on', v => { s.sounds = v === 'on'; if (s.sounds) sfx('tick'); }))),
+      padRow('paper', padChoices('Writing paper', [['lines', 'lined'], ['dots', 'dots'], ['blank', 'blank']].map(([v, t]) => [v, t, paper(v)]), s.ruling, v => { s.ruling = v; }))),
     shelfPicker(),
     padRow('quick notes sort', padLink(quickSummary(), turnTo('ai'), { 'data-k': 'to-ai' })),
     accountLine(padLink('your data ›', turnTo('data'), { class: 'quiet', 'data-k': 'to-data' })),
@@ -2355,6 +2357,52 @@ function aiSheet() {
   } else rows.push(padRow('your own key', accountStatus.available ? padLink('sign in first', () => account.signIn()) : padQuiet('sign in on the live site')));
   return [el('h2', { class: 'pad-title' }, 'quick notes ai'), el('div', { class: 'pad-rows' }, rows), padBack()];
 }
+/* ---------- sound: a small card over its icon ---------- */
+// Page sounds are a setting and follow the account. How loud it is belongs to this
+// device, and music always waits to be asked, so opening Dayblock is never a surprise.
+const VOLUME_KEY = 'dayblock.volume.v1';
+const Music = window.DayblockMusic, soundCard = $('#soundCard');
+let volume = 70;
+try { const saved = localStorage.getItem(VOLUME_KEY); if (saved != null && saved !== '') volume = clamp(+saved || 0, 0, 100); } catch (_) { /* the usual */ }
+window.DayblockSounds?.setVolume(volume / 100);
+const audible = () => volume > 0 && (state.settings.sounds !== false || Music.playing() !== 'off');
+function setVolume(v) {
+  volume = clamp(Math.round(v), 0, 100);
+  window.DayblockSounds?.setVolume(volume / 100);
+  try { localStorage.setItem(VOLUME_KEY, String(volume)); } catch (_) { /* lasts until you leave */ }
+}
+function renderSound() {
+  const focusKey = document.activeElement?.dataset?.k, on = state.settings.sounds !== false, playing = Music.playing();
+  const pick = kind => () => { Music.play(kind); renderSound(); };
+  const slider = el('input', { type: 'range', min: 0, max: 100, step: 5, value: volume, 'aria-label': 'Volume', 'data-k': 'volume', style: `--at:${volume}%` });
+  slider.oninput = () => { setVolume(+slider.value); slider.style.setProperty('--at', `${volume}%`); soundIcon(); };
+  slider.onchange = () => sfx('tick');
+  soundCard.replaceChildren(
+    padRow('page sounds', button('', () => { state.settings.sounds = !on; save(); sfx('tick'); renderSound(); },
+      { class: 'pad-switch', role: 'switch', 'aria-checked': String(on), 'aria-label': 'Page sounds', 'data-k': 'page-sounds' })),
+    padRow('volume', slider),
+    el('div', { class: 'sound-music', role: 'group', 'aria-label': 'Music' }, el('span', { class: 'pad-label' }, 'music'),
+      el('div', { class: 'pad-choices' }, ['off', ...Music.kinds].map(kind =>
+        button(el('span', { class: 'hl' }, kind), pick(kind), { class: 'pad-choice', 'aria-pressed': String(kind === playing), 'data-k': `music:${kind}` })))));
+  if (focusKey) soundCard.querySelector(`[data-k="${CSS.escape(focusKey)}"]`)?.focus({ preventScroll: true });
+  soundIcon();
+}
+function soundIcon() {
+  const tab = bar.querySelector('.sound-tool');
+  if (!tab) return;
+  tab.replaceChildren(icon(audible() ? 'sound' : 'quiet'));
+  tab.setAttribute('aria-expanded', String(!soundCard.hidden));
+  // The card hangs over the icon that opened it.
+  const r = tab.getBoundingClientRect(), w = soundCard.offsetWidth;
+  if (w) soundCard.style.left = `${clamp(r.left + r.width / 2 - w / 2, 12, Math.max(12, innerWidth - w - 12))}px`;
+}
+function closeSound() { if (!soundCard.hidden) { soundCard.hidden = true; soundIcon(); } }
+function toggleSound() {
+  if (!soundCard.hidden) { closeSound(); return; }
+  closePopover(); closeQuickNote(); closeStickers();
+  soundCard.hidden = false; renderSound();
+}
+document.addEventListener('pointerdown', e => { if (!soundCard.hidden && !soundCard.contains(e.target) && !e.target.closest?.('.sound-tool')) closeSound(); });
 /* settings rise from the bottom over whatever is open; click outside to put them away */
 const settingsLayer = $('#settingsLayer'), settingsBook = $('#settingsBook');
 let settingsOpen = false;
@@ -2616,6 +2664,7 @@ function renderBar() {
   const quick = () => b(el('span', {}, 'quick note'), toggleQuickNote, { class: 'note-tab' });   // a real post-it, tucked into the corner
   const stickers = () => surface === 'shelf' ? null : tool('sticker', 'stickers', toggleStickers, { class: 'icon-btn tool sticker-pill' });
   const settings = () => phone.matches && surface !== 'shelf' ? null : tool('sliders', 'settings', toggleSettings, { 'aria-expanded': String(settingsOpen) });
+  const sound = () => phone.matches && surface !== 'shelf' && Music.playing() === 'off' ? null : tool(audible() ? 'sound' : 'quiet', 'sound', toggleSound, { class: 'icon-btn tool sound-tool', 'aria-expanded': String(!soundCard.hidden) });
   const shelfBtn = () => b('shelf', () => { surface = 'shelf'; sfx('close'); render(); }, { class: 'first' });
   const dbAt = daybookChunks.findIndex(c => c.includes(daybookAt));
   const flipping = surface === 'daybook', inMorning = flipping && daybookAt === 'morning' ? flowing : null;
@@ -2624,26 +2673,26 @@ function renderBar() {
   const primary = (text, fn) => phone.matches && text ? b(text, fn) : null;
   switch (surface) {
     case 'shelf':
-      items.push(grow(), settings(), quick());
+      items.push(grow(), sound(), settings(), quick());
       break;
-    case 'planner': items.push(shelfBtn(), ...dates(), grow(), stickers(), settings(), quick()); break;
+    case 'planner': items.push(shelfBtn(), ...dates(), grow(), stickers(), sound(), settings(), quick()); break;
     case 'ideas': case 'recipes': {
       const back = onePage() && detail ? b(`‹ ${BOOKS[surface].name}`, () => { detail = false; render(); }) : null;
       const item = surface === 'ideas' ? state.trackers.ideas.find(x => x.id === selection.ideas) : state.trackers.recipes.find(x => x.id === selection.recipes);
       const action = !detail ? primary(surface === 'ideas' ? '+ new idea' : '+ add recipe', surface === 'ideas' ? newIdea : addRecipe)
         : surface === 'recipes' ? null : item ? primary(item.archived ? 'restore' : 'archive', () => { item.archived = !item.archived; detail = false; save(); render(); }) : null;
-      items.push(shelfBtn(), back, grow(), action, stickers(), settings(), quick()); break;
+      items.push(shelfBtn(), back, grow(), action, stickers(), sound(), settings(), quick()); break;
     }
-    case 'reading': items.push(shelfBtn(), grow(), primary('+ add book', addBook), stickers(), settings(), quick()); break;
+    case 'reading': items.push(shelfBtn(), grow(), primary('+ add book', addBook), stickers(), sound(), settings(), quick()); break;
     case 'journal': {
       const item = state.trackers.reading.find(x => x.id === journalId);
       const siblings = state.trackers.reading.filter(x => !!x.archived === !!item?.archived);
       const next = siblings[siblings.indexOf(item) + 1];
-      items.push(shelfBtn(), b('‹ book log', () => { journalId = null; surface = 'reading'; render(); }), grow(), next ? primary('next ›', () => { journalId = next.id; render(); }) : null, stickers(), settings(), quick()); break;
+      items.push(shelfBtn(), b('‹ book log', () => { journalId = null; surface = 'reading'; render(); }), grow(), next ? primary('next ›', () => { journalId = next.id; render(); }) : null, stickers(), sound(), settings(), quick()); break;
     }
-    case 'gratitude': items.push(shelfBtn(), ...dates(), grow(), primary(yearView ? 'day' : 'year', () => { yearView = !yearView; render(); }), stickers(), settings(), quick()); break;
-    case 'morning': items.push(shelfBtn(), ...dates(), grow(), stickers(), settings(), quick()); break;
-    case 'daybook': items.push(shelfBtn(), ...dates(), grow(), stickers(), settings(), quick()); break;
+    case 'gratitude': items.push(shelfBtn(), ...dates(), grow(), primary(yearView ? 'day' : 'year', () => { yearView = !yearView; render(); }), stickers(), sound(), settings(), quick()); break;
+    case 'morning': items.push(shelfBtn(), ...dates(), grow(), stickers(), sound(), settings(), quick()); break;
+    case 'daybook': items.push(shelfBtn(), ...dates(), grow(), stickers(), sound(), settings(), quick()); break;
   }
   bar.replaceChildren(...items.filter(Boolean));
 }
@@ -2714,6 +2763,7 @@ function render() {
 /* ================= start ================= */
 document.addEventListener('keydown', e => {
   if (e.key !== 'Escape') return;
+  if (!soundCard.hidden) { closeSound(); return; }
   if (!stackEl.hidden) closeStack();
   else if (settingsOpen) closeSettings();
   else if (!quickEl.hidden) closeQuickNote();

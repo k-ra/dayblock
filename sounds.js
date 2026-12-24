@@ -2,12 +2,15 @@
    Kept short and quiet so they sit under typing, not over it. */
 (function (root) {
   'use strict';
-  let ctx = null, noiseBuf = null;
+  let ctx = null, noiseBuf = null, master = null, volume = 1;
   function audio() {
     const Ctx = root.AudioContext || root.webkitAudioContext;
     if (!Ctx) return null;
     if (!ctx) {
       ctx = new Ctx();
+      master = ctx.createGain();
+      master.gain.value = volume;
+      master.connect(ctx.destination);
       noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
       const d = noiseBuf.getChannelData(0);
       for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -21,7 +24,7 @@
     g.gain.setValueAtTime(0.0001, t);
     g.gain.exponentialRampToValueAtTime(peak, t + attack);
     g.gain.exponentialRampToValueAtTime(0.0001, t + len);
-    g.connect(c.destination);
+    g.connect(master);
     return g;
   }
   // Filtered noise: paper, rustles, peeling.
@@ -113,5 +116,11 @@
       if (c) sound(c, c.currentTime + .01);
     } catch (_) { /* no sound is fine */ }
   }
-  root.DayblockSounds = { play };
+  // One volume for everything the app plays, music included. Squared, because the
+  // ear hears that as even steps; 70% is the loudness the sounds were made at.
+  function setVolume(v) {
+    volume = (v / .7) ** 2;
+    if (master) master.gain.setTargetAtTime(volume, ctx.currentTime, .03);
+  }
+  root.DayblockSounds = { play, setVolume, context: audio, output: () => master };
 })(typeof window !== 'undefined' ? window : globalThis);
