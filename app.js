@@ -99,6 +99,28 @@ function choice(options, current, onPick, attrs = {}) {
   return nav;
 }
 
+// Small line icons, drawn on a 20px square. Each one always carries its word as a label.
+const petals = Array.from({ length: 5 }, (_, i) => { const t = (i * 72 - 90) * Math.PI / 180; return `<circle cx="${(10 + 3.1 * Math.cos(t)).toFixed(2)}" cy="${(6.7 + 3.1 * Math.sin(t)).toFixed(2)}" r="1.85"/>`; }).join('');
+const BOX = '<path d="M3.5 4.5h13v3.2h-13zM4.6 7.7v7.8h10.8V7.7"/>';
+const ICONS = {
+  add: '<path d="M10 4.5v11M4.5 10h11"/>',
+  archive: `${BOX}<path d="M8.2 10.7h3.6"/>`,
+  restore: `${BOX}<path d="M10 13.5v-3.7M8.2 11.5 10 9.7l1.8 1.8"/>`,
+  sun: '<circle cx="10" cy="10" r="3.4"/><path d="M10 2.8v1.7M10 15.5v1.7M2.8 10h1.7M15.5 10h1.7M4.9 4.9l1.2 1.2M13.9 13.9l1.2 1.2M4.9 15.1l1.2-1.2M13.9 6.1l1.2-1.2"/>',
+  moon: '<path d="M15.8 11.9A6.3 6.3 0 0 1 8.1 4.2a6.3 6.3 0 1 0 7.7 7.7Z"/>',
+  // An idea grows: a seed, a sprout, a plant, a flower.
+  captured: '<path d="M10 5.5c2.8 2.5 4 4.5 4 6.5a4 4 0 0 1-8 0c0-2 1.2-4 4-6.5Z"/>',
+  exploring: '<path d="M10 17v-6.5M10 11.3C10 8.2 7.7 6.3 4.2 6.3c0 3.3 2.3 5.2 5.8 5ZM10 9.3c.1-3 2.2-4.9 5.7-5 .1 3.3-2.1 5.2-5.7 5Z"/>',
+  making: '<path d="M10 17.5V6.5M10 15.3c-3.2.1-5.2-1.5-5.3-4.3 3.1-.1 5.2 1.5 5.3 4.3ZM10 13.3c3.2.1 5.2-1.5 5.3-4.3-3.1-.1-5.2 1.5-5.3 4.3ZM10 8.2c-2.3 0-3.8-1.3-3.9-3.5C8.4 4.7 9.9 6 10 8.2ZM10 6.5c2.2 0 3.6-1.2 3.7-3.3-2.2 0-3.6 1.2-3.7 3.3Z"/>',
+  done: `${petals}<circle cx="10" cy="6.7" r="1.2"/><path d="M10 11.7v5.8M10 16c2.6.1 4.2-1 4.5-3.1-2.5-.1-4.2 1-4.5 3.1Z"/>`,
+};
+function icon(name) {
+  const box = el('span', { class: 'icon', 'aria-hidden': 'true' });
+  box.innerHTML = `<svg viewBox="0 0 20 20">${ICONS[name]}</svg>`;
+  return box;
+}
+const iconButton = (name, text, onclick, attrs = {}) => button(icon(name), onclick, { class: 'icon-btn', 'aria-label': text, title: text, ...attrs });
+
 /* ---------- state ---------- */
 function defaultState() {
   return {
@@ -398,10 +420,10 @@ function numberedLines(list, count, commitAll, { placeholder = '' } = {}) {
 /* ---------- the highlighter palette, beside what it colours ---------- */
 const popover = $('#popover');
 let closePopover = () => {};
-function openPalette(anchor, current, onPick, { withNone = false, row = false } = {}) {
+function openPalette(anchor, current, onPick, { withNone = false } = {}) {
   closePopover();
   popover.replaceChildren();
-  popover.classList.toggle('row', row);
+  popover.classList.toggle('four', !withNone);   // three by three with "no highlight", else two rows of four
   for (const c of withNone ? [...PENS, 'none'] : PENS) {
     const b = el('button', { type: 'button', class: `sw hl-${c}${penOf(current) === c ? ' on' : ''}`, title: PEN_NAMES[c], 'aria-label': PEN_NAMES[c] });
     // Keep focus in the block title while choosing its colour.
@@ -413,14 +435,11 @@ function openPalette(anchor, current, onPick, { withNone = false, row = false } 
   popover.classList.add('open');
   const r = anchor.getBoundingClientRect();
   const pw = popover.offsetWidth, ph = popover.offsetHeight;
-  if (row) {
-    popover.style.left = `${clamp(r.left + r.width / 2 - pw / 2, 8, innerWidth - pw - 8)}px`;
-    popover.style.top = `${clamp(r.bottom + 6, 8, innerHeight - ph - 8)}px`;
-  } else {
-    const right = r.right + 10 + pw < innerWidth - 8;
-    popover.style.left = `${right ? r.right + 10 : Math.max(8, r.left - pw - 10)}px`;
-    popover.style.top = `${clamp(r.top, 8, innerHeight - ph - 8)}px`;
-  }
+  // Off to the side, past the ×, so it never covers the writing. With no room
+  // there (a phone), it hangs below instead.
+  const past = r.right + (anchor.classList.contains('swatch-btn') ? 26 : 10), beside = past + pw <= innerWidth - 8;
+  popover.style.left = `${beside ? past : clamp(r.right - pw, 8, innerWidth - pw - 8)}px`;
+  popover.style.top = `${clamp(beside ? r.top + r.height / 2 - ph / 2 : r.bottom + 10, 8, innerHeight - ph - 8)}px`;
   const onDoc = ev => { if (!popover.contains(ev.target)) closePopover(); };
   const onKey = ev => { if (ev.key === 'Escape') closePopover(); };
   closePopover = () => {
@@ -453,7 +472,10 @@ function head({ num, numClass = '', stack = [], focus = null, actions = [], ghos
   if (actions.length) h.append(el('div', { class: 'actions' }, actions));
   return h;
 }
-const archiveToggle = (onChange) => choice([[false, 'current'], [true, 'archived']], showArchived, v => { showArchived = v; detail = false; onChange?.(); render(); });
+const archiveToggle = () => iconButton('archive', showArchived ? 'back to current' : 'archived', () => { showArchived = !showArchived; detail = false; render(); }, { 'aria-pressed': String(showArchived) });
+const archiveButton = (item, onclick) => iconButton(item.archived ? 'restore' : 'archive', item.archived ? 'restore' : 'archive', onclick);
+// An index says how much is in it, and only names itself when it holds the archive.
+const indexStack = count => showArchived ? ['ARCHIVED', count] : [count];
 
 /* ================= planner ================= */
 const scene = $('#scene'), book = $('#book'), stationery = $('#stationery'), bar = $('#bar');
@@ -902,7 +924,7 @@ function todoList(list, container, { onChange, focusKey, limit = 0, more } = {})
       onEmptyBackspace() { removeTodo(list, i); onChange(); render(); const prev = list[i - 1]; prev && focusItem(prev.id); },
     });
     li.append(txt);
-    if (t.color !== undefined) li.append(swatchButton(t.color, c => { t.color = c; onChange(); render(); }, { withNone: true, row: true }));
+    if (t.color !== undefined) li.append(swatchButton(t.color, c => { t.color = c; onChange(); render(); }, { withNone: true }));
     li.append(delButton(() => { removeTodo(list, i); onChange(); render(); }));
     ul.append(li);
   });
@@ -1184,7 +1206,7 @@ function renderSticky(it, style) {
   const node = el('div', { class: `loose sticky hl-${penOf(it.color)}`, style, 'data-id': it.id });
   const txt = editable('div', 'sticky-text', it.text, 'note to self', v => { it.text = v; save(); }, { multiline: true, label: 'Sticky note' });
   node.append(txt,
-    swatchButton(it.color, c => { it.color = c; save(); renderDesk(); }, { row: true }),
+    swatchButton(it.color, c => { it.color = c; save(); renderDesk(); }),
     delButton(() => { if (it.text && !confirm('throw this sticky away?')) return; state.desk.items = state.desk.items.filter(x => x !== it); save(); renderDesk(); }, 'throw away'));
   makeDraggable(node, it, ev => focusEditable(txt, ev));
   stationery.append(node);
@@ -1213,10 +1235,10 @@ function renderCard(it, style) {
 /* ================= notebooks ================= */
 const entryDate = k => k ? upperDate(k) : '';
 function openEntry(kind, id) { selection[kind] = id; detail = true; render(); }
-function indexRow({ id, folio, title, by, heart, meta, strong, current, pen, onclick }) {
+function indexRow({ id, folio, title, by, heart, meta, stage, strong, current, pen, onclick }) {
   return button([el('span', { class: 'folio mono' }, folio),
     el('span', { class: 'title' }, el('span', {}, title), by ? el('span', { class: 'by' }, by) : null, heart ? el('span', { class: 'heart', 'aria-label': 'liked' }, '♥') : null),
-    el('span', { class: `meta mono${strong ? ' strong' : ''}` }, meta)], onclick,
+    stage ? el('span', { class: 'meta stage', role: 'img', 'aria-label': stage, title: stage }, icon(stage)) : el('span', { class: `meta mono${strong ? ' strong' : ''}` }, meta)], onclick,
   { class: `index-row${pen ? ` hl-${pen}` : ''}`, 'aria-current': String(!!current), 'data-entry': id });
 }
 // Typing a title updates its line in the index without redrawing the page.
@@ -1246,9 +1268,9 @@ function renderIdeas() {
   if (item) selection.ideas = item.id;
 
   const index = el('section', { class: 'page', 'aria-label': 'Ideas index' },
-    head({ num: 'ideas', stack: ['INDEX', `${visible.length} ${visible.length === 1 ? 'ENTRY' : 'ENTRIES'}`], actions: [archiveToggle(), phone.matches ? null : button('+ new idea', newIdea, { class: 'quiet' })] }));
+    head({ num: 'ideas', stack: indexStack(String(visible.length)), actions: [archiveToggle(), phone.matches ? null : iconButton('add', 'new idea', newIdea)] }));
   if (!visible.length) index.append(el('p', { class: 'empty-line' }, showArchived ? 'nothing archived.' : 'no ideas yet. the first one goes here.'));
-  visible.forEach((x, i) => index.append(indexRow({ id: x.id, folio: pad(i + 1), title: x.title || (x.notes || '').split(/[\n\f]/)[0] || 'untitled idea', meta: (x.status || 'captured').toUpperCase(),
+  visible.forEach((x, i) => index.append(indexRow({ id: x.id, folio: pad(i + 1), title: x.title || (x.notes || '').split(/[\n\f]/)[0] || 'untitled idea', stage: IDEA_STATUS.includes(x.status) ? x.status : 'captured',
     current: !onePage() && x === item, pen: 'rose', onclick: () => openEntry('ideas', x.id) })));
 
   const entry = el('section', { class: 'page', 'aria-label': 'Idea' });
@@ -1262,10 +1284,11 @@ function renderIdeas() {
       item[key] = v; persist();
       if (key === 'title') liveTitle(item.id, v, 'untitled idea');
     }, { multiline, label: placeholder });
-    entry.append(head({ num: pad(Math.max(0, visible.indexOf(item)) + 1 || visible.length + 1), stack: [(item.status || 'captured').toUpperCase(), el('span', {}, 'CAPTURED ', dateInput(item.date, v => { item.date = v; persist(); }, 'Captured on'))],
-      actions: [rows.includes(item) ? button(item.archived ? 'restore' : 'archive', () => { item.archived = !item.archived; detail = false; save(); render(); }, { class: 'quiet' }) : null] }),
-    el('div', {}, field('title', 'entry-title', 'an idea'), field('detail', 'entry-detail', 'theme or project')),
-    choice(IDEA_STATUS.map(s => [s, s]), item.status || 'captured', v => { item.status = v; persist(); render(); }, { 'aria-label': 'Idea status' }));
+    const stages = el('div', { class: 'stages', role: 'group', 'aria-label': 'Idea status' }, IDEA_STATUS.map(s =>
+      iconButton(s, s, () => { item.status = s; persist(); render(); }, { 'aria-pressed': String((item.status || 'captured') === s) })));
+    entry.append(head({ num: pad(Math.max(0, visible.indexOf(item)) + 1 || visible.length + 1), stack: [(item.status || 'captured').toUpperCase(), dateInput(item.date, v => { item.date = v; persist(); }, 'Captured on')],
+      actions: [stages, rows.includes(item) && !phone.matches ? archiveButton(item, () => { item.archived = !item.archived; detail = false; save(); render(); }) : null] }),
+    el('div', {}, field('title', 'entry-title', 'an idea'), field('detail', 'entry-detail', 'theme or project')));
     if (onePage() && !detail) { mountPages(index, entry, 'ideas'); return; }
     // The notes are real pages: a long idea runs on past this one.
     const body = el('div', { class: 'flow-body', 'aria-label': 'Idea notes' });
@@ -1302,7 +1325,7 @@ function renderReading() {
   const visible = rows.filter(x => !!x.archived === showArchived);
   const finished = visible.filter(x => x.status === 'finished').length;
   const left = el('section', { class: 'page', 'aria-label': 'Book log contents' },
-    head({ num: 'book log', stack: ['CONTENTS', `${visible.length} BOOKS · ${finished} FINISHED`], actions: [archiveToggle(), phone.matches ? null : button('+ add book', addBook, { class: 'quiet' })] }));
+    head({ num: 'book log', stack: indexStack(`${visible.length} ${visible.length === 1 ? 'BOOK' : 'BOOKS'} · ${finished} FINISHED`), actions: [archiveToggle(), phone.matches ? null : iconButton('add', 'add book', addBook)] }));
   const right = el('section', { class: 'page', 'aria-label': 'Book log contents, continued' }, head({ num: 'book log', stack: ['CONTENTS', ''], ghost: true }));
   if (!visible.length) left.append(el('p', { class: 'empty-line' }, showArchived ? 'nothing archived.' : 'no books yet. add one you are reading now.'));
   const perPage = onePage() ? Infinity : Math.max(4, Math.floor(((bookFrame?.height || 700) - 130) / 40));
@@ -1350,7 +1373,7 @@ function renderJournal() {
   right.append(head({ num: el('span'), stack: [`BOOK ${pad(index + 1)}`, readMeta(item)], actions: [
     button('‹ previous', () => go(-1), { class: 'quiet', disabled: !siblings[index - 1] }),
     button('next ›', () => go(1), { class: 'quiet', disabled: !siblings[index + 1] }),
-    button(item.archived ? 'restore' : 'archive', () => { item.archived = !item.archived; showArchived = !item.archived; journalId = null; surface = 'reading'; save(); render(); }, { class: 'quiet' })] }),
+    archiveButton(item, () => { item.archived = !item.archived; showArchived = !item.archived; journalId = null; surface = 'reading'; save(); render(); })] }),
   section('finalThoughts', 'final thoughts', 144, false));
   // The notes are real pages: a long journal runs on past this spread.
   const body = el('div', { class: 'flow-body', 'aria-label': 'Notes' });
@@ -1407,11 +1430,12 @@ function gratitudeLists(key, { today = true } = {}) {
   const g = gratitudeDay(key);
   const commit = () => save();
   const part = (name, list, count) => el('div', { class: 'part' }, label(name), numberedLines(list, count, commit));
-  const morning = el('div', { class: 'parts' }, part('grateful for', g.grateful, 3));
+  const mark = name => el('span', { class: 'half-mark' }, icon(name));
+  const morning = el('div', { class: 'parts' }, mark('sun'), part('grateful for', g.grateful, 3));
   if (today) morning.append(part('what would make today good', g.today, 2));
   // The evening half is plain paper until five, or until something is written there.
   const dusk = key !== todayKey() || nowHours() >= DUSK || [...g.good, ...g.learned].some(Boolean);
-  const evening = el('div', { class: `evening parts${dusk ? ' dusk' : ''}` }, part('good things today', g.good, 3), part('what i learned', g.learned, 1));
+  const evening = el('div', { class: `evening parts${dusk ? ' dusk' : ''}` }, mark('moon'), part('good things today', g.good, 3), part('what i learned', g.learned, 1));
   return [morning, evening];
 }
 function yearPixels(year, selected) {
@@ -1466,7 +1490,7 @@ function renderRecipes() {
   const item = visible.find(x => x.id === selection.recipes) || visible[0] || null;
   if (item) selection.recipes = item.id;
   const contents = el('section', { class: 'page', 'aria-label': 'Recipes contents' },
-    head({ num: 'recipes', stack: ['CONTENTS', `${visible.length} RECIPES`], actions: [archiveToggle(), phone.matches ? null : button('+ add recipe', addRecipe, { class: 'quiet' })] }));
+    head({ num: 'recipes', stack: indexStack(String(visible.length)), actions: [archiveToggle(), phone.matches ? null : iconButton('add', 'add recipe', addRecipe)] }));
   if (!visible.length) contents.append(el('p', { class: 'empty-line' }, showArchived ? 'nothing archived.' : 'no recipes yet. the first one goes here.'));
   const groups = new Map();
   for (const r of visible) { const g = (r.group || '').trim().toLowerCase() || 'recipes'; if (!groups.has(g)) groups.set(g, []); groups.get(g).push(r); }
@@ -1486,7 +1510,7 @@ function renderRecipes() {
     const text = (key, cls, placeholder, multiline = false) => editable('div', cls, item[key], placeholder, v => { item[key] = v; save(); }, { multiline, label: placeholder });
     item.ingredients ||= []; item.method ||= [];
     page.append(head({ num: editable('h1', 'num title', item.title, 'a recipe', v => { item.title = v; save(); liveTitle(item.id, v, 'untitled recipe'); }, { label: 'Recipe title' }),
-      actions: [button(item.archived ? 'restore' : 'archive', () => { item.archived = !item.archived; detail = false; save(); render(); }, { class: 'quiet' })] }),
+      actions: [archiveButton(item, () => { item.archived = !item.archived; detail = false; save(); render(); })] }),
     el('div', { class: 'recipe-meta' },
       el('div', {}, el('span', { class: 'label' }, 'serves'), text('serves', '', '—')),
       el('div', {}, el('span', { class: 'label' }, 'time'), text('time', '', '—')),
@@ -1602,7 +1626,7 @@ function flowBook({ key, before = [], items, commit, page, min = 1, start = 0, s
     // A last left-hand page gets its ruled facing page too.
     if (facing && pages.length % per) pages = Flow.paginate(items, fits, { min: pages.length + 1, keep });
     built.splice(pages.length).forEach(b => b.leaf.remove());
-    pages.forEach((_, i) => fill(i));
+    pages.forEach((_, i) => { fill(i); built[i].leaf.classList.toggle('last-leaf', i === pages.length - 1); });
     mirror.replaceChildren();
     show();
     placeStickers();
@@ -1993,11 +2017,24 @@ function pagePlace(page, i) {
   const where = surface === 'planner' ? `${state.settings.mode}:${cursor}` : surface === 'recipes' ? selection.recipes || '' : surface === 'gratitude' ? (yearView ? 'year' : bookDay) : '';
   return (page.dataset.place = `${surface}:${where}:${i}`);
 }
+// When writing takes fewer pages than it did, a sticker from a page that is gone
+// waits on the last one. It keeps its own page, and goes back if the page returns.
+function beyond(place, last) {
+  const cut = last.lastIndexOf(':') + 1;
+  return place.startsWith(last.slice(0, cut)) && /^\d+$/.test(place.slice(cut)) && +place.slice(cut) > +last.slice(cut);
+}
 function placeStickers() {
   book.querySelectorAll('.page').forEach((page, i) => {
     const place = pagePlace(page, i);
     page.querySelectorAll(':scope > .sticker').forEach(n => n.remove());
-    for (const s of state.stickers) if (s.place === place) page.append(stuckSticker(s));
+    // The end of the paper, before any sticker is on it: none may hang past it.
+    const end = Math.max(page.scrollHeight, page.clientHeight) - 44;
+    const here = s => s.place === place || (page.classList.contains('last-leaf') && beyond(s.place, place));
+    for (const s of state.stickers) if (here(s)) {
+      const node = stuckSticker(s);
+      if (s.y * page.clientHeight > end) node.style.top = `${end}px`;
+      page.append(node);
+    }
   });
 }
 function stuckSticker(s) {

@@ -88,6 +88,20 @@ a { color: inherit; }
 .label { font-family: var(--font); font-size: 11.5px; line-height: var(--row); letter-spacing: .02em; color: var(--ink-2); margin: 0; font-weight: 500; text-transform: lowercase; }
 .quiet { font-size: 11px; letter-spacing: .03em; color: var(--ink-2); }
 .quiet:hover { color: var(--ink); }
+.icon { display: block; width: 17px; height: 17px; }
+.icon svg { display: block; width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 1.15; stroke-linecap: round; stroke-linejoin: round; }
+.icon-btn { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; color: var(--ink-2); transition: background .15s, color .15s; }
+.icon-btn:hover { color: var(--ink); background: color-mix(in srgb, var(--desk) 55%, white); }
+.icon-btn[aria-pressed="true"] { color: var(--ink); background: var(--desk); }
+/* line the icon itself, not its round target, up with the margin and the writing */
+.head .actions:has(.icon-btn) { gap: 6px; margin-right: -5px; margin-bottom: -5px; }
+.head .actions:has(.icon-btn) .quiet { margin-right: 8px; }
+.head > span:empty { display: none; }
+.stages { display: flex; gap: 2px; }
+.stages + .icon-btn { margin-left: 10px; }
+.stages .icon-btn { color: var(--ink-3); }
+.stages .icon-btn:hover { color: var(--ink); }
+.stages .icon-btn[aria-pressed="true"] { color: var(--ink); background: color-mix(in oklch, var(--pen-rose) 45%, white); }
 .ink-3 { color: var(--ink-3); }
 .ruled { font-size: var(--text); line-height: var(--wline); background-image: var(--ruling); background-size: var(--ruling-size); background-attachment: local; white-space: pre-wrap; overflow-wrap: anywhere; }
 .empty-line { color: var(--ink-3); font-size: var(--text); line-height: var(--wline); background-image: var(--ruling); background-size: var(--ruling-size); margin: 0; }
@@ -173,7 +187,7 @@ a { color: inherit; }
 .book[data-cover="gratitude"] { --cover: var(--cover-gratitude); }
 .book[data-cover="recipes"] { --cover: var(--cover-recipes); }
 
-.page { min-width: 0; min-height: 0; padding: 24px 32px 22px; display: flex; flex-direction: column; gap: 10px; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.page { min-width: 0; min-height: 0; padding: 24px 32px 20px; display: flex; flex-direction: column; gap: 10px; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; }
 .page.flush-bottom { padding-bottom: 0; }
 
 /* the one page head */
@@ -394,6 +408,7 @@ input[type="date"].empty:not(:focus) { color: var(--ink-3); }
 .heart { font-size: 11px; color: var(--cover-ideas); }
 .index-row .meta { color: var(--ink-2); white-space: nowrap; }
 .index-row .meta.strong { color: var(--ink); }
+.index-row .stage { align-self: center; margin-top: -9px; }
 .entry-title { font-size: 18px; font-weight: 300; line-height: 28px; overflow-wrap: anywhere; }
 .entry-detail { font-size: 12.5px; line-height: var(--row); color: var(--ink-2); overflow-wrap: anywhere; }
 .writing { flex: 1; min-height: 144px; }
@@ -442,12 +457,15 @@ input[type="date"].empty:not(:focus) { color: var(--ink-3); }
 .book[data-cover="gratitude"] .big-date .num { font-size: 23px; letter-spacing: -.02em; line-height: 1; margin-left: 0; padding: 0; }
 .mood-page { gap: var(--row); scrollbar-width: none; }
 .mood-page > .head { margin-bottom: 0; }
-.parts { display: flex; flex-direction: column; gap: var(--row); flex: none; }
-/* the evening half: plain paper by day, warm at dusk */
-.evening { position: relative; flex: 1 0 auto; margin: calc(var(--row) * -1) -32px 0; padding: var(--row) 32px 24px; }
-.evening::before { content: ''; position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity 1s; background: linear-gradient(transparent, color-mix(in srgb, var(--pen-bone) 70%, var(--paper)) 120px); }
+.parts { position: relative; display: flex; flex-direction: column; gap: var(--row); flex: none; }
+/* the evening half is its own sheet: a clean edge all day, and dusk-colored once evening comes */
+.evening { position: relative; flex: 1 0 auto; margin: 0 -32px; padding: var(--row) 32px 24px; border-top: 1px solid color-mix(in srgb, var(--pen-peri) 60%, white); }
+.evening::before { content: ''; position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity 1s; background: color-mix(in srgb, var(--pen-peri) 24%, var(--paper)); }
 .evening.dusk::before { opacity: 1; }
-.evening > * { position: relative; }
+.half-mark { position: absolute; right: 0; top: 0; height: var(--row); display: grid; place-items: center; color: var(--ink-3); }
+.evening .half-mark { right: 32px; top: var(--row); }
+.evening.dusk .half-mark { color: color-mix(in srgb, var(--pen-peri) 45%, var(--ink)); }
+.evening > .part { position: relative; }
 .evening.dusk .numbered { mix-blend-mode: multiply; }
 
 /* recipes */
@@ -477,10 +495,10 @@ body[data-surface="daybook"] .desk-row { padding-top: 0 !important; }
 .binder-leaves { position: relative; flex: 1; height: var(--book-paper-height); min-height: 0; display: grid; grid-template-columns: 1fr 1fr; transform-style: preserve-3d; background: var(--paper); border-radius: 3px; box-shadow: 0 1px 0 #dddcd4, 2px 3px 0 -1px #faf9f5, 3px 4px 0 -1px #d8d5cc; }
 .binder-leaves::before { content: ''; position: absolute; left: 50%; top: 0; bottom: 0; width: 60px; margin-left: -30px; background: linear-gradient(90deg, transparent, rgba(0, 0, 0, .05) 44%, rgba(0, 0, 0, .09) 50%, rgba(0, 0, 0, .05) 56%, transparent); pointer-events: none; z-index: 2; }
 /* metal rings through a punched hole in each page */
-.ring { position: absolute; left: 50%; width: 38px; height: 6px; margin: -3px 0 0 -19px; border-radius: 3px; z-index: 3; pointer-events: none; transform: translateZ(1px);
+.ring { position: absolute; left: 50%; width: 26px; height: 5px; margin: -2.5px 0 0 -13px; border-radius: 3px; z-index: 3; pointer-events: none; transform: translateZ(1px);
   background: linear-gradient(#8b8880, #f3f1ec 34%, #c2bfb7 58%, #7f7c75); box-shadow: 0 2px 2px -1px rgba(0, 0, 0, .22); }
-.ring::before, .ring::after { content: ''; position: absolute; top: -2px; width: 10px; height: 10px; border-radius: 50%; background: #d6d3ca; box-shadow: inset 0 1px 2px rgba(0, 0, 0, .28); z-index: -1; }
-.ring::before { left: -5px; } .ring::after { right: -5px; }
+.ring::before, .ring::after { content: ''; position: absolute; top: -1.5px; width: 8px; height: 8px; border-radius: 50%; background: #d6d3ca; box-shadow: inset 0 1px 2px rgba(0, 0, 0, .28); z-index: -1; }
+.ring::before { left: -4px; } .ring::after { right: -4px; }
 .binder .page { overflow: auto; min-height: 0; scrollbar-width: none; background: var(--paper); }
 /* a page's own book, one small arrow away */
 .open-book { position: absolute; top: 10px; right: 6px; z-index: 4; display: flex; align-items: center; gap: 5px; min-width: 28px; height: 24px; justify-content: flex-end; padding: 0 8px; font-size: 11px; letter-spacing: .02em; color: var(--ink-3); }
@@ -488,8 +506,15 @@ body[data-surface="daybook"] .desk-row { padding-top: 0 !important; }
 .open-book:hover, .open-book:focus-visible { color: var(--ink); }
 .open-book:hover > span, .open-book:focus-visible > span { opacity: 1; }
 .binder .page { row-gap: 0; padding-top: 30px; padding-bottom: 18px; }
+/* the punched margin: writing keeps well clear of the rings */
+@media (min-width: 701px) {
+  .binder-leaves:not(.one) > section.page:nth-of-type(odd) { padding-right: 46px; }
+  .binder-leaves:not(.one) > section.page:nth-of-type(even) { padding-left: 46px; }
+  .binder-leaves.one > section.page { padding-left: 46px; }
+  .binder .mood-page > .evening { margin-left: -46px; padding-left: 46px; }
+}
 .book > .day-page { padding-top: 26px; padding-bottom: 16px; }
-.binder .mood-page { gap: var(--row); }
+.binder .mood-page { gap: var(--row); padding-bottom: 0; }
 .binder .page-foot { padding-top: 6px; }
 .binder .head .count { font-size: 11px; line-height: 17px; color: var(--ink-3); }
 /* flipping a divider tab turns the leaf over the rings */
@@ -638,13 +663,18 @@ body.margin-open .desk-row { padding-right: 232px; }
 .add-sheet .sheet-add { align-self: flex-end; min-height: 44px; padding: 0 18px; background: #fff; border-radius: 5px; font-size: 13px; letter-spacing: .03em; }
 
 /* ---------- palette beside a block ---------- */
-.popover { position: fixed; z-index: 60; display: none; flex-direction: column; gap: 6px; padding: 7px 6px; background: #fff; border-radius: 20px; box-shadow: 0 4px 18px rgba(0, 0, 0, .14); }
-.popover.open { display: flex; animation: popin .18s ease; }
-.popover.row { flex-direction: row; padding: 6px 7px; }
+.popover { position: fixed; z-index: 60; display: none; grid-template-columns: repeat(3, auto); gap: 10px; padding: 11px; background: var(--paper); border-radius: 9px; box-shadow: 0 0 0 .5px rgba(0, 0, 0, .08), 0 10px 22px -10px rgba(0, 0, 0, .28); }
+.popover.open { display: grid; animation: popin .18s ease; }
+.popover.four { grid-template-columns: repeat(4, auto); }
+.popover .sw { width: 14px; height: 14px; }
+.popover .sw.on { box-shadow: 0 0 0 2px var(--paper), 0 0 0 3px var(--ink-2); }
+.popover .sw.hl-none { background: linear-gradient(135deg, transparent 46%, var(--ink-3) 46% 54%, transparent 54%); }
+@media (pointer: coarse), (max-width: 700px) { .popover { gap: 14px; padding: 14px; } .popover .sw { width: 24px; height: 24px; } }
 .sw { width: 18px; height: 18px; border-radius: 50%; background: var(--pen); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .06); transition: transform .15s; }
 .sw.hl-none { background: #fff; box-shadow: inset 0 0 0 1px var(--ink-3); }
 .sw:hover { transform: scale(1.12); }
 .sw.on { box-shadow: 0 0 0 2px #fff, 0 0 0 3px var(--ink-2); }
+.swatch-btn:focus-visible, .sw:focus-visible { border-radius: 50%; outline-offset: 2px; }
 
 /* ---------- dialogs ---------- */
 dialog { color: var(--ink); }
@@ -904,6 +934,7 @@ body.entering .bar { opacity: 0; }
   .page { padding: 22px 22px 22px; }
   .day-page { --col-gap: 20px; }
   .evening { margin-left: -22px; margin-right: -22px; padding-left: 22px; padding-right: 22px; }
+  .evening .half-mark { right: 22px; }
   .month-body { grid-template-columns: minmax(0, 1fr) 160px; }
   .week-day { padding: 0 6px; }
   .recipe-cols { grid-template-columns: 1fr; }
@@ -948,6 +979,7 @@ body.entering .bar { opacity: 0; }
   .ruled, .numbered, .empty-line { font-size: 15px; }
   [contenteditable], input:not([type="date"]), select, textarea { font-size: max(16px, 1em); }
   .block-title { font-size: 11px; }
+  .entry-title[contenteditable] { font-size: 19px; }
   .month-item, .week-day .todo-text { font-size: 11px; }
   .index-row { min-height: 60px; padding-top: 0; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
   .index-row .folio { display: none; }
@@ -958,7 +990,8 @@ body.entering .bar { opacity: 0; }
   .choice button[aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--ink-2); }
   .recipe-cols { grid-template-columns: 1fr; }
   .recipe-cols > :last-child { border-left: 0; padding-left: 0; }
-  .evening { margin: -24px -20px 0 -24px; padding: 24px 20px 28px 24px; }
+  .evening { margin: 0 -20px 0 -24px; padding: 24px 20px 28px 24px; }
+  .evening .half-mark { right: 20px; }
   .mood-bar { height: 44px; }
   .mood-bar + .mood-labels { margin-top: -34px; }
   .mood-top, .mood { height: 36px; }
@@ -968,6 +1001,10 @@ body.entering .bar { opacity: 0; }
   .mood::before { width: 16px; height: 16px; }
   .writing, .morning-text { min-height: calc(var(--wline) * 12); }
   .head .actions .quiet:only-child { display: none; }
+  .icon-btn { width: 36px; height: 36px; }
+  .icon { width: 20px; height: 20px; }
+  .head .actions:has(.icon-btn) { margin-right: -8px; margin-bottom: -8px; gap: 2px; }
+  .index-row .stage { margin-top: 0; }
   .pixels.month-strip { grid-template-columns: repeat(31, 1fr); gap: 2px; }
   .pixels.month-strip .pixel { height: auto; aspect-ratio: 1; }
 
@@ -1003,6 +1040,7 @@ body.entering .bar { opacity: 0; }
   .binder-leaves { grid-template-columns: 1fr; }
   .binder-leaves::before, .ring { display: none; }
   .binder .page, .binder .page + .page, .binder-leaves.one > .page { padding: 28px 20px 24px 24px; min-height: 0; overflow: visible; }
+  .binder .page.mood-page.flush-bottom { padding-bottom: 0; }
   .binder { padding: 44px 10px 10px; display: block; overflow: auto; }
   .binder-leaves { height: auto; }
   .binder { width: 100%; flex: 0 1 auto; min-height: 0; }
@@ -1024,6 +1062,7 @@ body.entering .bar { opacity: 0; }
    right-hand column, out of sight but still measurable. */
 /* .flowing is the book itself, or the day book's leaves */
 .flowing { overflow: hidden; }
+.book.flowing { overflow: hidden; }          /* a scrollbar would narrow the page while it is measured */
 .binder-leaves.flowing { overflow: visible; }
 .flowing > .page { height: 100%; }
 .flowing > .page.off { position: absolute; inset: 0; grid-column: -2 / -1; grid-row: 1; visibility: hidden; pointer-events: none; }
