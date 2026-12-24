@@ -821,6 +821,21 @@ function addBlock(key, start, end, kind = 'day', title = '') {
 // A time block opened up: title, hours, colour and small steps on one card. There is
 // nothing to press: every change is kept as it is made, and the card is put away with
 // enter, escape or a click beside it.
+// Everything one repeating note put in the planner carries the same series id.
+const seriesOf = block => block?.series ? Object.entries(state.days).flatMap(([day, d]) => (d.blocks || []).filter(b => b.series === block.series).map(b => ({ day, block: b }))) : [];
+function removeBlocks(found) {
+  const ids = new Set(found.map(({ block }) => block.id));
+  for (const { day } of found) state.days[day].blocks = state.days[day].blocks.filter(b => !ids.has(b.id));
+  // The sticky they came from counts only the days that are left.
+  const notes = state.quickNotes.filter(n => n.ref?.kind === 'blocks' && n.ref.items?.some(i => ids.has(i.id))).map(n => [n.id, n.ref.items]);
+  for (const [id, items] of notes) state.quickNotes.find(n => n.id === id).ref.items = items.filter(i => !ids.has(i.id));
+  sfx('erase'); save();
+  toast(found.length > 1 ? `${found.length} events deleted` : 'event deleted', () => {
+    for (const { day, block } of found) { const list = dayData(day).blocks; if (!list.some(b => b.id === block.id)) list.push(block); }
+    for (const [id, items] of notes) { const note = state.quickNotes.find(n => n.id === id); if (note?.ref) note.ref.items = items; }
+    save(); render();
+  });
+}
 function openBlockEditor(key, block, { kinds = false } = {}) {
   if (!block) return;
   closePopover();
@@ -899,12 +914,18 @@ function openBlockEditor(key, block, { kinds = false } = {}) {
   };
   if (kinds) drawKinds();
 
+  // One of a repeating set asks which: this one, or every one.
+  const repeats = seriesOf(block).length > 1;
+  const remove = found => { removed = true; dialog.close(); removeBlocks(found); render(); };
+  const justThis = () => { const b = live(); remove(b ? [{ day: key, block: b }] : []); };
+  const which = repeats ? el('div', { class: 'block-which', role: 'group', 'aria-label': 'Delete repeating event', hidden: true },
+    button('delete just this one', justThis), button('delete all of them', () => remove(seriesOf(live() || block)))) : null;
   const other = otherMonth(key).toLowerCase();
   dialog.append(el('div', { class: 'block-card-body' },
-    el('header', {}, el('h3', {}, `${WEEKDAYS[fromKey(key).getDay()]} ${fromKey(key).getDate()}${other ? `, ${other}` : ''}`),
-      iconButton('trash', 'remove block', () => { removed = true; dayData(key).blocks = dayData(key).blocks.filter(b => b.id !== id); sfx('erase'); save(); dialog.close(); }),
+    el('header', {}, el('h3', {}, `${WEEKDAYS[fromKey(key).getDay()]} ${fromKey(key).getDate()}${other ? `, ${other}` : ''}${repeats ? ' · repeats' : ''}`),
+      iconButton('trash', 'remove block', () => { if (!repeats) { justThis(); return; } which.hidden = !which.hidden; if (!which.hidden) which.firstChild.focus(); }),
       iconButton('close', 'close', () => dialog.close())),
-    title, kindRow, el('div', { class: 'block-card-row' }, el('div', { class: 'block-card-times' }, start, el('span', { class: 'ink-3' }, '–'), end), swatches), steps));
+    which, title, kindRow, el('div', { class: 'block-card-row' }, el('div', { class: 'block-card-times' }, start, el('span', { class: 'ink-3' }, '–'), end), swatches), steps));
   // Only a press that both starts and ends beside the card puts it away.
   let beside = false;
   dialog.addEventListener('pointerdown', e => { beside = e.target === dialog; });
