@@ -77,27 +77,52 @@
         [0, 1, 2, 3, 2, 1].forEach((k, i) => { if (Math.random() < (i ? .72 : 1)) strike(t + i * beat + near(.02, .015), up[k], near(.1, .02), COMB, { soft: 3000, attack: .002, pan: (k - 1.5) * .18 }); });
         if (n % 2 === 0) strike(t + 3 + Math.random() * .03, wander(chord, true) + 12, .085, COMB, { soft: 3000, attack: .002, pan: .3 });
       } },
-      // Rain on the window: two soft washes that swell and ease, and a few near drops.
+      // Rain, drop by drop: thousands of tiny taps instead of hiss, which is what makes
+      // it sound like water and not like static. Two layers of different lengths, so the
+      // pattern doesn't come round, and now and then a drop lands close by.
       rain: { bar: 2, start() {
-        const secs = 7, noise = ctx.createBuffer(2, ctx.sampleRate * secs, ctx.sampleRate);
-        for (let ch = 0; ch < 2; ch++) {
-          const d = noise.getChannelData(ch), fade = Math.floor(ctx.sampleRate * .5);
-          for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-          for (let i = 0; i < fade; i++) { const k = i / fade, j = d.length - fade + i; d[j] = d[j] * Math.sqrt(1 - k) + d[i] * Math.sqrt(k); }
-        }
-        const nodes = [['lowpass', 520, .17, .07, 1], ['bandpass', 3000, .05, .11, .83]].map(([type, freq, level, speed, rate]) => {
-          const src = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(), sway = ctx.createOscillator(), depth = ctx.createGain();
-          src.buffer = noise; src.loop = true; src.loopStart = .5; src.loopEnd = secs; src.playbackRate.value = rate;
-          f.type = type; f.frequency.value = freq; f.Q.value = .4;
-          g.gain.value = level; sway.frequency.value = speed; depth.gain.value = level * .3;
-          sway.connect(depth).connect(g.gain);
-          src.connect(f).connect(g).connect(out);
-          src.start(); sway.start();
-          return [src, sway];
-        }).flat();
+        const rate = ctx.sampleRate, shower = (secs, perSecond) => {
+          const size = Math.floor(rate * secs), buf = ctx.createBuffer(2, size, rate);
+          for (let ch = 0; ch < 2; ch++) {
+            const d = buf.getChannelData(ch);
+            for (let n = perSecond * secs; n > 0; n--) {
+              const f = 800 * 9 ** Math.random(), ring = (.0007 + Math.random() * .0026) * rate;
+              // Most are faint, a few stand out; the higher the softer. Each is a tap that
+              // rings and dies, worked out from its last two samples to keep this quick.
+              const loud = (.09 + Math.random() ** 7 * .8) * (800 / f) ** .45, turn = 2 * Math.PI * f / rate, fade = Math.exp(-1 / ring);
+              const a = 2 * fade * Math.cos(turn), b = fade * fade;
+              let at = Math.floor(Math.random() * size), y1 = 0, y = loud * fade * Math.sin(turn);
+              for (let k = ring * 6; k > 0; k--) {
+                d[at] += y;
+                const next = a * y - b * y1;
+                y1 = y; y = next;
+                if (++at === size) at = 0;
+              }
+            }
+          }
+          return buf;
+        };
+        const soft = ctx.createBiquadFilter(), clear = ctx.createBiquadFilter();
+        soft.type = 'lowpass'; soft.frequency.value = 6500; soft.Q.value = .3;
+        clear.type = 'highpass'; clear.frequency.value = 450; clear.Q.value = .3;
+        soft.connect(clear).connect(out);
+        const nodes = [[9.1, 2200, .085], [6.7, 500, .13]].map(([secs, perSecond, level]) => {
+          const src = ctx.createBufferSource(), g = ctx.createGain();
+          src.buffer = shower(secs, perSecond); src.loop = true;
+          g.gain.value = level; src.connect(g).connect(soft); src.start();
+          return src;
+        });
         return () => nodes.forEach(x => x.stop());
       }, play(t) {
-        for (let i = 0; i < 34; i++) strike(t + Math.random() * 2, near(100, 12), .004 + Math.random() ** 3 * .03, [[1, 1, near(.07, .04)]], { soft: 3000, attack: .001, pan: near(0, .9) });
+        for (let i = 0; i < 3; i++) if (Math.random() < .55) {
+          // A drop into water: a small round note that slides up as the bubble closes.
+          const at = t + Math.random() * 2, o = ctx.createOscillator(), g = ctx.createGain(), side = ctx.createStereoPanner(), f = 520 + Math.random() * 700;
+          o.frequency.setValueAtTime(f, at); o.frequency.exponentialRampToValueAtTime(f * 1.5, at + .07);
+          g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(.012 + Math.random() * .022, at + .003); g.gain.setTargetAtTime(0, at + .003, .018);
+          side.pan.value = near(0, .8);
+          o.connect(g).connect(side); side.connect(dry); side.connect(wet);
+          o.start(at); o.stop(at + .16); o.onended = () => side.disconnect();
+        }
       } },
     };
     return SCORES;
