@@ -879,8 +879,9 @@ body.entering .bar { opacity: 0; }
 .task .dots button:hover { transform: scale(1.14); }
 .task .dots button[aria-pressed="true"] { box-shadow: 0 0 0 2px rgba(255, 255, 255, .95), 0 0 0 3.5px var(--ink); }
 .task:disabled { cursor: default; }
-.postit .aside-link { align-self: flex-start; margin: -8px 0 8px 36px; font-size: 13px; letter-spacing: 0; color: rgba(43, 43, 43, .62); }
-.postit .aside-link:hover { color: var(--ink); }
+.postit .aside-link { align-self: flex-start; text-align: left; margin: -8px 0 8px 36px; font-size: 13px; letter-spacing: 0; color: rgba(43, 43, 43, .62); }
+.postit .aside-link:not(:disabled):hover { color: var(--ink); }
+.postit .aside-link + .aside-link { margin-top: -4px; }
 .note-go { align-self: flex-end; margin-top: auto; padding: 14px 0 0; font-size: 16px; min-height: 44px; transition: color .3s; }
 .note-go:disabled { color: rgba(43, 43, 43, .32); }
 .note-go:not(:disabled):hover { text-decoration: underline; text-underline-offset: 5px; text-decoration-thickness: 1px; }

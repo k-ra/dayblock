@@ -4,7 +4,7 @@ window.DayblockAccount = {
     const D = window.DayblockCloudData;
     const $ = selector => document.querySelector(selector);
     const dialog = $('#accountDialog'), status = $('#accountStatus');
-    let remote = null, sync = null, authUser = null, calendarToken = () => {};
+    let remote = null, sync = null, authUser = null, starting = false, calendarToken = () => {};
     const quiet = text => String(text || '').replace(/(^|[.!?…]\s+)([A-Z])(?=[a-z])/g, (m, lead, c) => lead + c.toLowerCase());
     function message(text) { status.textContent = quiet(text); }
     function download(data, suffix = 'backup') {
@@ -80,7 +80,9 @@ window.DayblockAccount = {
         return;
       }
       try {
+        starting = true;
         message('Preparing Google sign-in…');
+        onReport({ phase: 'starting', user: null, available: false });
         remote = await window.DayblockFirebase.create(config);
         remote.onCalendarToken(token => calendarToken(token));
         sync = window.DayblockCloudSync.create({ remote, storage: localStorage, getState, apply, blank, status: report,
@@ -95,7 +97,11 @@ window.DayblockAccount = {
           authUser = real;
           sync.switchUser(real);
         });
-      } catch (error) { message('Cloud sign-in could not load. Check your connection and Firebase configuration. Local notebooks still work.'); }
+      } catch (error) {
+        remote = null; sync = null;
+        onReport({ phase: 'unreachable', user: null, available: false });
+        message('Cloud sign-in could not load. Check your connection and Firebase configuration. Local notebooks still work.');
+      } finally { starting = false; }
     }
     const reconnect = () => authUser && !sync?.currentUser() ? sync?.switchUser(authUser) : sync?.refresh();
     window.addEventListener('online', reconnect);
@@ -126,7 +132,7 @@ window.DayblockAccount = {
       request: () => remote.calendarToken(),
       onToken: callback => { calendarToken = callback; },
     };
-    return { calendar, secrets, free, open: () => dialog.showModal(), signIn: () => $('#cloudSignIn').click(), available: () => !!remote,
+    return { calendar, secrets, free, open: () => dialog.showModal(), signIn: () => $('#cloudSignIn').click(), available: () => !!remote, retry: () => { if (!remote && !starting) start(); },
       signOut: () => sync?.currentUser() ? sync.signOut() : remote?.signOut(),
       syncNow: () => sync?.flush(),
       recoveryAvailable: () => !!sync?.recovery(),

@@ -215,7 +215,10 @@ const morningDay = k => (state.morningPages[k] ||= { pages: ['', ''] });
 
 let state = load();
 let calendarClient = null;
-let accountStatus = { phase: 'local', user: null, available: false };
+let accountStatus = { phase: 'starting', user: null, available: false };
+// Sign-in loads from Google after the page does. Until it has, it is on its way or
+// out of reach, which is not the same as never having been set up (a preview).
+const signInWord = () => ({ starting: 'one moment…', unreachable: 'google didn’t load · try again' })[accountStatus.phase] || 'sign-in is on the live site';
 let calendarStatus = { phase: 'unconfigured', message: 'Your primary calendar · read-only' };
 
 /* ---------- where we are ---------- */
@@ -2328,7 +2331,7 @@ function dataSheet() {
     el('h2', { class: 'pad-title' }, 'your data'),
     el('div', { class: 'pad-rows' },
       user ? accountLine(padLink('sign out', signOut, { class: 'quiet' }))
-        : padRow('account', accountStatus.available ? padLink('sign in with google', () => account.signIn()) : padQuiet('sign-in isn’t set up here')),
+        : padRow('account', accountStatus.available ? padLink('sign in with google', () => account.signIn()) : accountStatus.phase === 'unreachable' ? padLink(signInWord(), () => account.retry()) : padQuiet(signInWord())),
       padRow('google calendar', ...calendar),
       padRow('backups', padLink('download', () => $('#exportBackup').click()), el('span', { class: 'pad-sep' }, '·'), padLink('import', () => $('#importBackup').click())),
       account?.recoveryAvailable() ? padRow('recovery copy', padLink('download', () => account.downloadRecovery())) : null),
@@ -2490,10 +2493,20 @@ function renderOnboarding() {
   const nameInput = el('input', { id: 'onboardName', value: onboard.name, placeholder: 'your name', 'aria-label': 'Your name', autocomplete: 'given-name' });
   nameInput.oninput = () => { onboard.name = nameInput.value; renderOnboarding(); };
   nameInput.onkeydown = e => { if (e.key === 'Enter' && !stored && accountStatus.available) account.signIn(); };
+  const aside = accountStatus.available || accountStatus.phase === 'unconfigured' ? 'or keep it on this device'
+    : accountStatus.phase === 'unreachable' ? 'google didn’t load · tap to try again' : onboard.asked ? 'one moment…' : 'or keep it on this device';
+  const keepHere = () => { onboard.local = true; renderOnboarding(); };
+  const signInTap = () => {
+    if (signed) return;
+    if (accountStatus.available) account.signIn();
+    else if (accountStatus.phase === 'unconfigured') keepHere();
+    else { onboard.asked = true; if (accountStatus.phase === 'unreachable') account.retry(); renderOnboarding(); }
+  };
   const tasks = [
     el('div', { class: `task${named ? ' done' : ''}` }, box('name', named), el('span', { class: 'text' }, 'write your name')),
-    button([box('stored', stored), el('span', { class: 'text' }, onboard.local && !signed ? 'keep it on this device' : 'sign in with Google')], () => { if (accountStatus.available && !signed) account.signIn(); else if (!accountStatus.available) { onboard.local = true; renderOnboarding(); } }, { class: `task${stored ? ' done' : ''}`, disabled: stored }),
-    !signed && !onboard.local ? button(accountStatus.available ? 'or keep it on this device' : 'sign-in isn’t set up yet, so keep it on this device', () => { onboard.local = true; renderOnboarding(); }, { class: 'aside-link' }) : null,
+    button([box('stored', stored), el('span', { class: 'text' }, onboard.local && !signed ? 'keep it on this device' : 'sign in with Google')], signInTap, { class: `task${stored ? ' done' : ''}`, disabled: stored }),
+    !signed && !onboard.local ? button(aside, accountStatus.phase === 'unreachable' ? signInTap : keepHere, { class: 'aside-link', disabled: aside === 'one moment…' }) : null,
+    !signed && !onboard.local && accountStatus.phase === 'unreachable' ? button('or keep it on this device', keepHere, { class: 'aside-link' }) : null,
     el('div', { class: `task${picked ? ' done' : ''}` }, box('picked', picked), el('span', { class: 'text' }, 'pick a color'),
       el('span', { class: 'dots' }, ['butter', 'rose', 'seafoam', 'peri', 'clay', 'moss'].map(c => button('', () => { onboard.picked = c; renderOnboarding(); }, { class: `hl-${c}`, 'aria-pressed': String(onboard.picked === c), 'aria-label': PEN_NAMES[c], title: PEN_NAMES[c] })))),
     button('open your shelf →', finishOnboarding, { class: 'note-go', disabled: !ready }),
@@ -2743,7 +2756,8 @@ account = window.DayblockAccount.create({
   blank: () => migrate({ ...defaultState(), onboarded: true }),
   notify: text => toast(text),
   onReport(status) {
-    const changed = status.user?.uid !== accountStatus.user?.uid || status.available !== accountStatus.available;
+    const changed = status.user?.uid !== accountStatus.user?.uid || status.available !== accountStatus.available
+      || ['starting', 'unreachable', 'unconfigured'].some(p => (p === status.phase) !== (p === accountStatus.phase));
     accountStatus = { ...accountStatus, ...status };
     if (status.phase === 'synced') lastSynced = Date.now();
     if (!changed) {
