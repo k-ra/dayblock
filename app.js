@@ -699,8 +699,7 @@ function renderTimeline(container, key, kind = 'day') {
     if (e.target.closest('.gap, .calendar-block, button')) return;
     const block = e.target.closest('.block');
     if (block) {
-      if (kind === 'week' || block.classList.contains('tiny')) openBlockEditor(key, d.blocks.find(b => b.id === block.dataset.id));
-      else focusEditable($('.block-title', block));
+      if (document.activeElement !== $('.block-title', block)) openBlockEditor(key, d.blocks.find(b => b.id === block.dataset.id));
       return;
     }
     const start = clamp(floorSnap(yToTime(e.clientY - grid.getBoundingClientRect().top, L)), L.start, DAY_END - SNAP);
@@ -777,7 +776,7 @@ function onGridPointerDown(e, key) {
         save(); render();
       },
       cancel() { render(); },
-      click(ev) { if (weekly || blockEl.classList.contains('tiny')) openBlockEditor(key, b); else focusEditable(title, ev); },
+      click() { openBlockEditor(key, b); },
     });
     return;
   }

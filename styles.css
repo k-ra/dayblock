@@ -17,9 +17,9 @@
   --pen-bone: #eee9dc; --pen-clay: #c8a58c; --pen-slate: #9aa3ad; --pen-moss: #aab896;
   --sun: #f5d65e;
 
-  --cover-planner: #34405a; --cover-ideas: #b97a83; --cover-reading: #d9cdb5;
-  --cover-morning: #5e6b73; --cover-gratitude: #6f7a5a; --cover-recipes: #a0785e;
-  --cover-binder: #45433e;
+  --cover-planner: #4c5f4f; --cover-ideas: #c58f8a; --cover-reading: #e3d6b4;
+  --cover-morning: #7f9383; --cover-gratitude: #8f9a62; --cover-recipes: #b98a5e;
+  --cover-binder: #3f463f;
 
   --font: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
   --mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -572,7 +572,7 @@ body[data-surface="daybook"] .desk-row { padding-top: 0 !important; }
 
 /* settings: a small top-bound notepad; your data and quick notes ai are its next sheets, same size, same place */
 .notepad { width: min(340px, 100%); height: min(524px, 100%); display: flex; flex-direction: column; border-radius: 3px; box-shadow: 0 2px 0 -1px #f0efe9, 0 4px 0 -2px #e6e5df, 0 14px 28px -14px rgba(0, 0, 0, .4); animation: riseup .45s var(--ease); }
-.pad-top { height: 14px; flex: none; background: #34405a; border-radius: 3px 3px 0 0; box-shadow: inset 0 -2px 0 rgba(0, 0, 0, .18); }
+.pad-top { height: 14px; flex: none; background: var(--cover-planner); border-radius: 3px 3px 0 0; box-shadow: inset 0 -2px 0 rgba(0, 0, 0, .18); }
 .pad-sheet { flex: 1; min-height: 0; overflow: auto; background: var(--paper); border-top: 1px dashed #dcdad3; border-radius: 0 0 3px 3px; padding: 16px 22px; display: flex; flex-direction: column; gap: 16px; font-size: 12.5px; }
 .pad-title { margin: 0; font-size: 20px; font-weight: 300; line-height: 1; }
 .pad-rows { display: flex; flex-direction: column; }
