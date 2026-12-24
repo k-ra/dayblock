@@ -2007,7 +2007,7 @@ function placeStickers() {
     const place = pagePlace(page, i);
     page.querySelectorAll(':scope > .sticker').forEach(n => n.remove());
     // The end of the paper, before any sticker is on it: none may hang past it.
-    const end = Math.max(page.scrollHeight, page.clientHeight) - 44;
+    const end = Math.max(page.scrollHeight, page.clientHeight) - 32;
     const here = s => s.place === place || (page.classList.contains('last-leaf') && beyond(s.place, place));
     for (const s of state.stickers) if (here(s)) {
       const node = stuckSticker(s);
@@ -2016,17 +2016,52 @@ function placeStickers() {
     }
   });
 }
+// A sticker's size is kept as a multiple of the usual one. None saved means 1.
+const STICKER_MIN = .55, STICKER_MAX = 3;
+const stickerSize = s => clamp(+s?.size || 1, STICKER_MIN, STICKER_MAX);
+let pickedSticker = null;   // the one whose corner is showing, by id
 function stuckSticker(s) {
-  const node = el('div', { class: 'sticker', style: `left:${s.x * 100}%;top:${s.y * 100}%;--r:${s.r}deg`, title: 'drag to move · drag off the book to peel it off' },
-    el('img', { src: stickerSrc(s.art), alt: stickerName(s.art), draggable: 'false' }));
-  node.addEventListener('pointerdown', e => dragSticker(e, { art: s.art, from: s, origin: node }));
+  const node = el('div', { class: `sticker${pickedSticker === s.id ? ' picked' : ''}`, 'data-id': s.id, style: `left:${s.x * 100}%;top:${s.y * 100}%;--r:${s.r}deg;--size:${stickerSize(s)}`, title: 'drag to move · pull the corner to resize · drag off the book to peel it off' },
+    el('img', { src: stickerSrc(s.art), alt: stickerName(s.art), draggable: 'false' }),
+    el('button', { type: 'button', class: 'sticker-corner', 'aria-label': `Resize ${stickerName(s.art)}`, onkeydown(e) {
+      const step = { ArrowUp: 1.1, ArrowRight: 1.1, ArrowDown: 1 / 1.1, ArrowLeft: 1 / 1.1 }[e.key], live = state.stickers.find(x => x.id === s.id);
+      if (!step || !live) return;
+      e.preventDefault(); e.stopPropagation();
+      live.size = +clamp(stickerSize(live) * step, STICKER_MIN, STICKER_MAX).toFixed(3); node.style.setProperty('--size', live.size); save();
+    } }));
+  node.addEventListener('pointerdown', e => e.target.closest('.sticker-corner') ? sizeSticker(e, s, node) : dragSticker(e, { art: s.art, from: s, origin: node }));
   return node;
+}
+// The corner follows the pointer: twice as far from the middle is twice the size.
+function sizeSticker(e, s, node) {
+  if (e.button > 0) return;
+  e.preventDefault(); e.stopPropagation();
+  const box = node.getBoundingClientRect(), cx = box.left + box.width / 2, cy = box.top + box.height / 2;
+  const reach = ev => Math.max(1, Math.hypot(ev.clientX - cx, ev.clientY - cy));
+  const from = reach(e), was = stickerSize(s);
+  let size = was;
+  node.classList.add('sizing');
+  const move = ev => { size = clamp(was * reach(ev) / from, STICKER_MIN, STICKER_MAX); node.style.setProperty('--size', size); };
+  const up = ev => {
+    removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', up);
+    node.classList.remove('sizing');
+    if (ev.type === 'pointercancel') { node.style.setProperty('--size', was); return; }
+    // A sync may have swapped the saved sticker for a new object meanwhile.
+    const live = state.stickers.find(x => x.id === s.id);
+    if (live && size !== was) { live.size = +size.toFixed(3); save(); }
+  };
+  addEventListener('pointermove', move); addEventListener('pointerup', up); addEventListener('pointercancel', up);
+}
+function pickSticker(id) {
+  pickedSticker = id;
+  book.querySelectorAll('.sticker').forEach(n => n.classList.toggle('picked', !!id && n.dataset.id === id));
 }
 function dragSticker(e, { art, from = null, origin }) {
   if (e.button > 0) return;
   e.preventDefault();
   const r = from ? from.r : Math.round(Math.random() * 18 - 9);
-  const ghost = el('div', { class: 'sticker ghost', style: `--r:${r}deg` }, el('img', { src: stickerSrc(art), alt: '', draggable: 'false' }));
+  const size = stickerSize(from);
+  const ghost = el('div', { class: 'sticker ghost', style: `--r:${r}deg;--size:${size}` }, el('img', { src: stickerSrc(art), alt: '', draggable: 'false' }));
   const start = { x: e.clientX, y: e.clientY };
   let moved = false;
   const follow = ev => { ghost.style.left = `${ev.clientX}px`; ghost.style.top = `${ev.clientY}px`; };
@@ -2048,12 +2083,14 @@ function dragSticker(e, { art, from = null, origin }) {
   const up = ev => {
     removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', up);
     stickerEl_.classList.remove('dragging');
-    if (!moved) return;
+    // A tap shows the corner, for screens with no pointer to hover.
+    if (!moved) { if (from && ev.type === 'pointerup') pickSticker(from.id); return; }
     const page = ev.type === 'pointerup' && document.elementsFromPoint(ev.clientX, ev.clientY)
       .map(n => n.closest?.('.page[data-place]')).find(p => p && book.contains(p) && !p.classList.contains('off'));
     if (page) {
       const box = page.getBoundingClientRect();
-      const half = 44 / Math.max(1, page.clientWidth), halfY = 44 / Math.max(1, page.clientHeight);
+      const edge = (ghost.offsetWidth || 60) / 2;
+      const half = Math.min(.5, edge / Math.max(1, page.clientWidth)), halfY = edge / Math.max(1, page.clientHeight);
       const x = clamp((ev.clientX - box.left) / page.clientWidth, half, 1 - half);
       const y = clamp((ev.clientY - box.top + page.scrollTop) / page.clientHeight, halfY, Math.max(halfY, page.scrollHeight / page.clientHeight - halfY));
       const s = from || { id: uid(), art };
@@ -2093,6 +2130,7 @@ function closeStickers() { stickerEl_.hidden = true; }
 document.addEventListener('pointerdown', e => {
   if (!stickerEl_.hidden && !stickerEl_.contains(e.target) && !e.target.closest?.('.sticker-pill, .sticker')) closeStickers();
 });
+document.addEventListener('pointerdown', e => { if (pickedSticker && !e.target.closest?.('.sticker')) pickSticker(null); });
 const toggleStickers = () => (stickerEl_.hidden ? openStickers() : closeStickers());
 
 /* ---------- quick note: a clear sticky from the bottom bar ---------- */

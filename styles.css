@@ -1108,9 +1108,14 @@ body.entering .bar { opacity: 0; }
 .sheet-sticker:hover { transform: translateY(-2px) rotate(-3deg); }
 .sheet-sticker img { width: 100%; height: 100%; object-fit: contain; pointer-events: none; user-select: none; -webkit-user-drag: none; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .14)); }
 
-.sticker { position: absolute; z-index: 4; width: 88px; transform: translate(-50%, -50%) rotate(var(--r, 0deg)); cursor: grab; touch-action: none; user-select: none;
+.sticker { position: absolute; z-index: 4; width: calc(60px * var(--size, 1)); transform: translate(-50%, -50%) rotate(var(--r, 0deg)); cursor: grab; touch-action: none; user-select: none;
   filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .16)) drop-shadow(0 2px 3px rgba(0, 0, 0, .07)); }
 .sticker img { display: block; width: 100%; pointer-events: none; user-select: none; -webkit-user-drag: none; }
+/* a small corner to pull, only while the pointer is near or after a tap */
+.sticker-corner { position: absolute; right: -9px; bottom: -9px; width: 22px; height: 22px; opacity: 0; cursor: nwse-resize; touch-action: none; transition: opacity .15s; }
+.sticker-corner::after { content: ''; position: absolute; inset: 6px; border-radius: 50%; background: var(--paper); box-shadow: inset 0 0 0 1.25px var(--ink-2); }
+.sticker:hover > .sticker-corner, .sticker.picked > .sticker-corner, .sticker.sizing > .sticker-corner, .sticker-corner:focus-visible { opacity: 1; }
+.sticker.sizing { cursor: nwse-resize; }
 /* lifted: the corner curls up first, then it rises off the backing */
 .sticker.ghost { position: fixed; z-index: 300; pointer-events: none; cursor: grabbing; transform: translate(-50%, -50%) rotate(var(--r)) scale(1.12);
   filter: drop-shadow(0 16px 14px rgba(0, 0, 0, .2)) drop-shadow(0 3px 4px rgba(0, 0, 0, .1)); animation: peel .34s cubic-bezier(.2, .9, .3, 1.2); }
@@ -1130,5 +1135,8 @@ body.entering .bar { opacity: 0; }
 @media (prefers-reduced-motion: reduce) { .sticker.ghost, .sticker.landing { animation: none; } }
 @media (max-width: 700px) {
   .sticker-sheet { right: 12px; left: 12px; width: auto; }
-  .sticker { width: 72px; }
+  .sticker { width: calc(52px * var(--size, 1)); }
+  .sticker-corner { width: 34px; height: 34px; right: -15px; bottom: -15px; }
+  .sticker-corner::after { inset: 11px; }
+  .sticker:not(.picked, .sizing) > .sticker-corner { opacity: 0; pointer-events: none; }
 }
