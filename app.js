@@ -999,7 +999,7 @@ function renderWeek() {
   if (phone.matches) { page.append(...days.map(weekListRow)); book.append(page); return; }
   const L = layout(start, 'week');
   const gutter = el('div', { class: 'week-gutter' });
-  const labels = el('div', { style: `position:relative;margin-top:58px;height:${L.height}px` });
+  const labels = el('div', { style: `position:relative;margin-top:51px;height:${L.height}px` });
   for (const it of L.items) if (it.type === 'seg') for (let h = Math.ceil(it.from); h <= it.to; h++) if (h % 2 === 0) labels.append(el('span', { class: 'hour-label mono', style: `top:${timeToY(h, L)}px` }, String(h12(h))));
   gutter.append(labels);
   const grid = el('div', { class: 'week-grid' }, gutter);

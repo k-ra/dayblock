@@ -209,7 +209,7 @@ a { color: inherit; }
 .day-page .aside { min-height: 0; overflow-y: auto; scrollbar-width: none; }
 .done-text { min-height: 72px; }
 .aside:has(.minical) .done-text { min-height: 48px; }
-.aside:has(.minical) .notes .ruled { min-height: 72px; }
+.aside:has(.minical) .notes .ruled { min-height: 48px; }
 .day-foot { display: flex; align-items: center; gap: 2px 14px; min-height: 28px; margin-top: 16px; flex: none; flex-wrap: wrap; }
 .day-foot .label { line-height: 28px; }
 .day-foot .foot-edit { margin-left: auto; color: var(--ink-3); min-height: 28px; }
@@ -313,10 +313,10 @@ a { color: inherit; }
 .calendar-tag { display: block; width: 100%; min-width: 0; padding: 1px 6px; border-radius: 3px; background: color-mix(in oklch, var(--pen-peri) 45%, white); font-size: 11px; line-height: 18px; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* mini month */
-.minical { font: 10px/20px var(--mono); color: var(--ink-2); }
+.minical { flex: none; font: 10px/18px var(--mono); color: var(--ink-2); }
 .mc-grid { display: grid; grid-template-columns: repeat(7, 1fr); text-align: center; }
 .mc-h { color: var(--ink-3); }
-.mc-d { border-radius: 3px; font: inherit; min-height: 20px; }
+.mc-d { border-radius: 3px; font: inherit; min-height: 18px; }
 .mc-d:hover { color: var(--ink); background: var(--desk); }
 .mc-d.on { background: color-mix(in oklch, var(--pen-butter) 65%, white); }
 .mc-d.today { color: var(--ink); }
@@ -357,7 +357,7 @@ input[type="date"].empty:not(:focus) { color: var(--ink-3); }
 .week-day .todo .del, .week-day .todo .swatch-btn { display: none; }
 .week-todos { min-height: 48px; overflow: auto; scrollbar-width: none; flex: 0 1 auto; max-height: 144px; }
 .week-day:not(:has(.todo)) .week-todos { min-height: 24px; }
-.week-day .notes-text { font-size: 11px; min-height: 24px; flex: 1; overflow: auto; }
+.week-day .notes-text { scrollbar-width: none; font-size: 11px; min-height: 24px; flex: 1; overflow: auto; }
 
 /* ---------- month ---------- */
 .month-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 220px; }
@@ -484,7 +484,7 @@ body[data-surface="daybook"] .desk-row { padding-top: 0 !important; }
 .open-book:hover, .open-book:focus-visible { color: var(--ink); }
 .open-book:hover > span, .open-book:focus-visible > span { opacity: 1; }
 .binder .page { row-gap: 0; padding-top: 44px; }
-.book > .day-page { padding-top: 40px; }
+.book > .day-page { padding-top: 32px; padding-bottom: 20px; }
 .binder .mood-page { gap: 24px; }
 .binder .page-foot { padding-top: 6px; }
 .binder .head .count { font-size: 11px; line-height: 17px; color: var(--ink-3); }
