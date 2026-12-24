@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Dayblock refresh</title>
+<meta name="claude:search" content="A working preview of the Dayblock notebook app with a refreshed day book: a paper planner spread with hours, todos, notes, mood and gratitude, filled with made-up sample entries. You can type, draw time blocks, turn pages and open the other notebooks.">
+<link rel="icon" type="image/svg+xml" href="./favicon.svg">
+<meta name="theme-color" content="#d9ddcf">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400&family=IBM+Plex+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<link rel="preload" as="image" href="./textures/linen.webp">
+<link rel="stylesheet" href="./styles.css">
+</head>
+<body data-surface="shelf">
+<button id="accountLauncher" class="account-launcher" hidden>account</button>
+<button id="accountNotice" class="account-notice" hidden>account · needs attention</button>
+<dialog id="accountDialog" class="account-dialog" aria-labelledby="accountHeading">
+  <header><h2 id="accountHeading">your notebooks</h2><button id="accountClose" aria-label="Close account">close</button></header>
+  <p id="accountIdentity">browser notebooks</p>
+  <p id="accountStatus" role="status">saved in this browser only</p>
+  <div class="account-actions">
+    <button id="cloudSignIn" disabled>sign in with Google</button>
+    <button id="cloudSync" hidden>sync now</button>
+    <button id="cloudSignOut" hidden>sign out</button>
+  </div>
+  <section class="account-backups">
+    <h3>backups</h3>
+    <div class="account-actions"><button id="exportBackup">export .json</button><label class="backup-import">import<input id="importBackup" type="file" accept=".json,application/json"></label><button id="cloudRecovery" hidden>export recovery copy</button></div>
+    <p>backups contain notebook text, not Google Calendar events, sign-in credentials or your AI key. keep them somewhere private.</p>
+  </section>
+</dialog>
+
+<section id="shelf" class="shelf" aria-label="Bookshelf"></section>
+<main class="scene" id="scene" hidden>
+  <div class="book-navigation">
+    <nav class="book-tabs" aria-label="Planner view">
+      <button data-mode="day">day</button><button data-mode="week">week</button><button data-mode="month">month</button>
+    </nav>
+  </div>
+  <div class="desk-row">
+    <div class="book" id="book" tabindex="-1" aria-label="Open notebook"></div>
+  </div>
+</main>
+<footer class="bar" id="bar"></footer>
+
+<div class="popover" id="popover" role="group" aria-label="Highlighter"></div>
+
+<section class="quick-note" id="quickNote" aria-label="Quick note" hidden>
+  <textarea id="quickText" aria-label="Quick note"></textarea>
+  <button type="button" class="quick-close icon-btn" id="quickClose" aria-label="close" title="close"></button>
+  <button type="button" id="quickPut">put away</button>
+</section>
+<section class="sound-card" id="soundCard" aria-label="Sound" hidden></section>
+<section class="sticker-sheet" id="stickerSheet" aria-label="Sticker sheet" hidden></section>
+<section class="sticky-stack" id="stickyStack" aria-label="Sticky file" hidden></section>
+<section class="settings-layer" id="settingsLayer" hidden><div class="book settings-book" id="settingsBook" role="dialog" aria-modal="true" aria-label="Settings"></div></section>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<section class="onboarding" id="onboarding" hidden></section>
+
+<script src="./seed.js"></script>
+<script src="./calendar-config.js"></script>
+<script src="./google-calendar.js"></script>
+<script src="./planner-layout.js"></script>
+<script src="./page-flow.js"></script>
+<script src="./sounds.js"></script>
+<script src="./music.js"></script>
+<script src="./quick-notes.js"></script>
+<script src="./firebase-config.js"></script>
+<script src="./cloud-data.js"></script>
+<script src="./cloud-sync.js"></script>
+<script src="./account.js"></script>
+<script src="./app.js"></script>
+<script src="./open.js"></script>
+</body>
+</html>

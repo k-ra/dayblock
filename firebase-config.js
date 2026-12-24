@@ -1,0 +1,1 @@
+window.DAYBLOCK_FIREBASE_CONFIG = null;
