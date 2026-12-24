@@ -2122,7 +2122,6 @@ function dragSticker(e, { art, from = null, origin }) {
 function openStickers() {
   closePopover(); closeQuickNote();
   stickerEl_.replaceChildren(
-    el('span', { class: 'sheet-pack', 'aria-hidden': 'true' }, 'kyra’s critters'),
     el('div', { class: 'sheet-grid' }, STICKERS.map(([art, name]) => {
       const cell = el('button', { type: 'button', class: 'sheet-sticker', 'aria-label': `${name}: drag onto a page` }, el('img', { src: stickerSrc(art), alt: '', draggable: 'false' }));
       cell.addEventListener('pointerdown', e => dragSticker(e, { art, origin: cell }));
