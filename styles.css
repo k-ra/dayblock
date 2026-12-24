@@ -8,7 +8,7 @@
   --line-soft: #f0efe9;
   --paper: #fffefc;
   --tab: #e9e8e1;
-  --desk: #f3f2ee;
+  --desk: #d9ddcf;  /* sage linen */
   --label-cream: #f7f2e6;
   --label-ink: #3a3a3a;
 
@@ -44,8 +44,6 @@ body[data-hl="pantone"] {
   --pen-butter: #cdd48a; --pen-rose: #b8a1b4; --pen-seafoam: #9cc2bd; --pen-peri: #a9c3e0;
   --pen-bone: #b8c9b4; --pen-clay: #a397b3; --pen-slate: #9fb1c2; --pen-moss: #bcb6d6;
 }
-body[data-desk="linen"] { --desk: #eee8dc; }
-body[data-desk="stone"] { --desk: #e4e6e5; }
 body[data-ruling="dots"] { --ruling: radial-gradient(circle at 1px calc(var(--wline) - 1px), #d6d4cc 1px, transparent 1.3px); --ruling-size: 12px var(--wline); }
 body[data-ruling="blank"] { --ruling: none; }
 
@@ -67,10 +65,13 @@ html, body { margin: 0; height: 100%; }
 body {
   font: 13px/1.4 var(--font);
   color: var(--ink);
-  background: radial-gradient(ellipse at 50% 35%, color-mix(in srgb, var(--desk), white 60%), color-mix(in srgb, var(--desk), #dcdad2 12%) 75%) fixed, var(--desk);
+  background: radial-gradient(ellipse at 56% 30%, color-mix(in srgb, var(--desk), white 30%), var(--desk) 62%, color-mix(in srgb, var(--desk), #6b5836 7%)) fixed;
   -webkit-font-smoothing: antialiased;
   overflow: hidden;
 }
+/* the desk is covered in linen: one woven tile over the colour, here and again under the entrance's light */
+body::before, .sun.on-desk::after { content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none; background: url("./textures/linen.webp") 50% 0 / 510px; }
+.sun.on-desk::after { position: absolute; z-index: 0; }
 body.dragging, body.dragging * { user-select: none; cursor: grabbing !important; }
 button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; letter-spacing: inherit; }
 button:disabled { cursor: default; }
@@ -137,7 +138,7 @@ a { color: inherit; }
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 30;
   height: calc(var(--bar-h) + env(safe-area-inset-bottom)); padding: 0 max(24px, calc(50% - 600px)) env(safe-area-inset-bottom);
   display: flex; align-items: center; gap: 0;
-  font-size: 11px; letter-spacing: .03em; color: var(--ink-2);
+  font-size: 11px; letter-spacing: .03em; --ink-2: #57564c; color: var(--ink-2);
 }
 .bar > * { flex: none; }
 .bar button, .bar .bar-text { min-height: 36px; padding: 6px 10px; color: var(--ink-2); display: inline-flex; align-items: center; white-space: nowrap; }
@@ -147,8 +148,7 @@ a { color: inherit; }
 .bar .first { padding-left: 0; }
 .bar .range { color: var(--ink); margin-left: 8px; white-space: nowrap; letter-spacing: .14em; }
 .bar .grow { flex: 1; }
-.bar .quick-pill { color: var(--ink); gap: 6px; padding: 6px 12px; border-radius: 999px; box-shadow: inset 0 0 0 1px #c9c7c0; margin-left: 6px; }
-.bar .quick-pill::before { content: ''; width: 10px; height: 10px; background: color-mix(in oklch, var(--pen-butter) 85%, white); box-shadow: 0 1px 2px rgba(0, 0, 0, .22); transform: rotate(-5deg); }
+.bar .quick-pill { color: var(--ink); gap: 6px; padding: 6px 12px; border-radius: 999px; background: color-mix(in srgb, var(--paper) 72%, transparent); box-shadow: inset 0 0 0 1px rgba(70, 72, 50, .16); margin-left: 6px; }
 .bar .last { padding-right: 0; margin-left: 4px; }
 .bar .centered { margin: 0 auto; }
 
@@ -436,9 +436,11 @@ input[type="date"].empty:not(:focus) { color: var(--ink-3); }
 .pixel.none { background: transparent; pointer-events: none; }
 .pixel.sel { box-shadow: 0 0 0 1.5px var(--ink); }
 .pixel:hover { box-shadow: 0 0 0 1px var(--ink-2); }
-.mood-picker { flex: none; }
-.mood-top { display: flex; align-items: center; justify-content: space-between; height: var(--row); }
-.moods { display: flex; align-items: center; gap: 2px 14px; flex-wrap: wrap; }
+.mood-picker { flex: none; container-type: inline-size; }
+.mood-top { display: flex; align-items: center; justify-content: space-between; gap: 14px; height: var(--row); }
+/* the moods always share one line: they draw closer before anything drops off it */
+.moods { flex: 1; max-width: 360px; display: flex; align-items: center; justify-content: space-between; }
+@container (max-width: 345px) { .mood-top .label { display: none; } .moods { max-width: none; } }
 .mood { display: flex; align-items: center; gap: 6px; height: var(--row); padding: 0; font-size: 11.5px; color: var(--ink-2); }
 .mood:hover, .mood[aria-pressed="true"] { color: var(--ink); }
 .mood::before { content: ''; flex: none; width: 11px; height: 11px; border-radius: 50%; background: var(--mood); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .06); transition: transform .15s; }
@@ -819,14 +821,14 @@ dialog::backdrop { background: rgba(51, 51, 51, .25); }
 @property --note { syntax: '<color>'; inherits: true; initial-value: #fbea7e; }
 .bar { transition: opacity .6s; }
 body.entering .bar { opacity: 0; }
-.onboarding { --shade: #e4dfd3; position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; padding: 24px 16px; overflow: hidden; background: var(--shade); transition: background-color .8s; }
+.onboarding { --shade: color-mix(in srgb, var(--desk), #75664a 11%); position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; padding: 24px 16px; overflow: hidden; background: var(--shade); transition: background-color .8s; }
 .onboarding.leaving { background: transparent; pointer-events: none; }
 /* the panes are the light; the leaves are the colour of the shade, so they only show where light falls */
 .sun { position: absolute; inset: -4%; pointer-events: none; transition: opacity .6s; }
 .sun svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .sun .panes { color: var(--lit); }
 .sun .leaves { color: var(--shade); will-change: transform; }
-.sun.on-desk { --lit: #fdf8ea; }
+.sun.on-desk { --lit: color-mix(in srgb, color-mix(in srgb, var(--desk), white 62%), #fff3d6 26%); }
 /* close to the window the edges are crisp; further in they melt */
 .sun .near { filter: blur(2.5px); -webkit-mask-image: linear-gradient(200deg, #000 18%, transparent 62%); mask-image: linear-gradient(200deg, #000 18%, transparent 62%); }
 .sun .far { filter: blur(11px); -webkit-mask-image: linear-gradient(200deg, transparent 12%, #000 58%, rgba(0, 0, 0, .55)); mask-image: linear-gradient(200deg, transparent 12%, #000 58%, rgba(0, 0, 0, .55)); }
@@ -996,7 +998,7 @@ body.entering .bar { opacity: 0; }
   .mood-bar + .mood-labels { margin-top: -34px; }
   .mood-top, .mood { height: 36px; }
   .mood-top .label { display: none; }
-  .moods { flex: 1; flex-wrap: nowrap; justify-content: space-between; gap: 0; }
+  .moods { max-width: none; }
   .mood { gap: 5px; }
   .mood::before { width: 16px; height: 16px; }
   .writing, .morning-text { min-height: calc(var(--wline) * 12); }
@@ -1089,7 +1091,7 @@ body.entering .bar { opacity: 0; }
 
 /* ---------- stickers ---------- */
 .page { position: relative; }
-.bar .sticker-pill { color: var(--ink); padding: 6px 12px; border-radius: 999px; box-shadow: inset 0 0 0 1px #c9c7c0; margin-left: 6px; }
+.bar .sticker-pill { color: var(--ink); padding: 6px 12px; border-radius: 999px; background: color-mix(in srgb, var(--paper) 72%, transparent); box-shadow: inset 0 0 0 1px rgba(70, 72, 50, .16); margin-left: 6px; }
 .sticker-sheet {
   position: fixed; z-index: 50; width: 336px; right: max(24px, calc(50% - 600px)); bottom: calc(var(--bar-h) + 12px + env(safe-area-inset-bottom));
   padding: 10px 12px; background: #fff; border-radius: 4px;

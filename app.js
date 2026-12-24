@@ -1292,7 +1292,7 @@ function renderIdeas() {
     if (onePage() && !detail) { mountPages(index, entry, 'ideas'); return; }
     // The notes are real pages: a long idea runs on past this one.
     const body = el('div', { class: 'flow-body', 'aria-label': 'Idea notes' });
-    entry.append(el('div', { class: 'section fill' }, label('notes'), body), el('footer', { class: 'page-foot mono turns' }));
+    entry.append(el('div', { class: 'section fill' }, body), el('footer', { class: 'page-foot mono turns' }));
     book.dataset.cover = 'ideas';
     book.className = onePage() ? 'book single' : 'book spread';
     flowing = flowBook({ key: `idea:${item.id}`, before: onePage() ? [] : [index], items: [{ text: item.notes || '' }],
@@ -1390,8 +1390,8 @@ function renderJournal() {
 const stripes = (bar, dir = 90) => `linear-gradient(${dir}deg, ${bar.map((v, i) => `${v >= 0 ? MOODS[v][1] : '#f5f4ef'} ${i * 20}% ${(i + 1) * 20}%`).join(', ')})`;
 function moodPicker(key) {
   const wrap = el('div', { class: 'mood-picker' });
-  const brush = (name, color, i) => button(name, () => { moodBrush = i; render(); },
-    { class: `mood${i < 0 ? ' eraser' : ''}`, style: `--mood:${color}`, 'aria-pressed': String(moodBrush === i) });
+  const brush = (name, color, i) => button(i < 0 ? '' : name, () => { moodBrush = i; render(); },
+    { 'aria-label': i < 0 ? name : null, title: i < 0 ? name : null, class: `mood${i < 0 ? ' eraser' : ''}`, style: `--mood:${color}`, 'aria-pressed': String(moodBrush === i) });
   const brushes = el('div', { class: 'moods', role: 'group', 'aria-label': 'Mood brush' },
     MOODS.map(([name, color], i) => brush(name, color, i)), brush('erase', 'transparent', -1));
   const barEl = el('div', { class: 'mood-bar', role: 'group', 'aria-label': 'Mood through the day' });
@@ -2644,9 +2644,8 @@ function render() {
   const b = document.body;
   b.dataset.surface = surface;
   b.dataset.hl = state.settings.highlighters;
-  b.dataset.desk = state.settings.desk === 'paper grey' ? '' : state.settings.desk;
   b.dataset.ruling = state.settings.ruling;
-  document.querySelector('meta[name="theme-color"]').content = getComputedStyle(b).getPropertyValue('--desk').trim() || '#f3f2ee';
+  document.querySelector('meta[name="theme-color"]').content = getComputedStyle(b).getPropertyValue('--desk').trim() || '#d9ddcf';
   if (onboarding) renderOnboarding(); else if (!greeting && !onboardEl.classList.contains('leaving')) onboardEl.hidden = true;
   renderBar();
   if (settingsOpen) renderSettings();
