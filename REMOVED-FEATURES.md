@@ -53,6 +53,20 @@ and **quick notes ai** are its next sheets, same size and place. Nothing pops up
 - **Your name** field in settings: not listed (still set during onboarding, still shown).
 - **Week start** gains **saturday** (monday / saturday / sunday).
 
+## Day book refresh (December 24, 2026)
+
+- **Strip above the day book** (date and the morning pages / schedule / mood ticks): gone. The
+  tabs show the same thing, with a dot that fills once a page has been written.
+- **Repeated dates**: a spread carries its date once. The bottom bar no longer repeats it in the day book.
+- **open ↗** links on the pages: now a small arrow in each page's corner.
+- **a focus for today** on the day page: removed. Anything written there is still stored as the
+  day's `title`, and still shows in the week and month views, where it can be edited.
+- **Morning pages in the day book**: two fixed, scrolling pages became the same flowing pages as the
+  morning pages notebook. An entry kept as two halves is joined (with a blank line) the next time it is edited.
+- **PAGE 1 OF 2**: a small page number, only once the writing runs past the pages in view.
+- **Beige evening section**: plain paper until 5 pm, or until something is written there.
+- **Habit count** (0 / 1): only with more than three habits.
+
 ## Not built yet (open in the handoff)
 
 - **Stickers.** The onboarding prototype has a sticker sheet, but the sticker art and

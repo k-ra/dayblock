@@ -26,6 +26,7 @@ const BOOKS = {
   catchall: { name: 'sticky file', cover: '#b9b6ae', pen: 'bone' },
 };
 const PILE = ['daybook', 'recipes', 'gratitude', 'morning', 'reading', 'ideas', 'planner'];
+const WEEKDAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
 const DOW = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July',
   'August', 'September', 'October', 'November', 'December'];
@@ -191,7 +192,6 @@ let showArchived = false;
 let detail = false;           // single page: an entry instead of its index
 let yearView = false;         // phone gratitude
 let moodBrush = 0;
-let arriving = false;         // the pile swipes up after onboarding
 let unfoldNext = false;       // the planner unfolds when opened from the shelf
 const selection = { ideas: null, recipes: null };
 const fresh = new Set();      // ids of just-drawn blocks; they vanish if left untitled
@@ -389,7 +389,7 @@ function numberedLines(list, count, commitAll, { placeholder = '' } = {}) {
         wrap.append(added); focusEditable(added.querySelector('.line'));
       },
     });
-    return el('div', { class: 'numbered' }, el('span', { class: 'n' }, pad(i + 1)), line);
+    return el('div', { class: 'numbered' }, el('span', { class: 'n' }, String(i + 1)), line);
   };
   for (let i = 0; i < Math.max(count, list.length); i++) wrap.append(row(i));
   return wrap;
@@ -448,7 +448,7 @@ function delButton(onDel, what = 'remove') {
 function head({ num, numClass = '', stack = [], focus = null, actions = [], ghost = false }) {
   const h = el('header', { class: `head${ghost ? ' ghost' : ''}` });
   h.append(typeof num === 'string' ? el('h1', { class: `num ${numClass}` }, num) : num);
-  if (stack.length) h.append(el('div', { class: 'stack mono' }, stack.map(s => el('span', {}, s))));
+  if (stack.length) h.append(el('div', { class: 'stack' }, stack.map(s => el('span', {}, s))));
   if (focus) h.append(focus);
   if (actions.length) h.append(el('div', { class: 'actions' }, actions));
   return h;
@@ -513,10 +513,11 @@ function rangeText() {
 }
 
 /* ---------- a day page ---------- */
-function dayHead(key) {
-  const d = dayData(key), date = fromKey(key);
-  const focus = editable('div', 'focus', d.title, 'a focus for today', v => { d.title = v; save(); }, { label: 'Focus for the day' });
-  return head({ num: String(date.getDate()), numClass: key === todayKey() ? 'today' : '', stack: [DOW[date.getDay()], monthYear(key)], focus });
+// The day's one date: a large numeral with the weekday and month beside it.
+function bigDate(key) {
+  const date = fromKey(key);
+  return el('div', { class: 'big-date' }, el('h1', { class: `num${key === todayKey() ? ' today' : ''}` }, String(date.getDate())),
+    el('div', { class: 'stack' }, el('span', {}, WEEKDAYS[date.getDay()]), el('span', {}, monthYear(key))));
 }
 // Where each day's schedule was scrolled to, so redraws don't jump.
 const dayScroll = new Map();
@@ -533,11 +534,15 @@ function renderDayPage(key, { mini = false } = {}) {
     // Runs right after this render places the page, before anything is drawn.
     queueMicrotask(() => {
       if (!timeline.isConnected) return;
-      if (dayScroll.has(key)) { timeline.scrollTop = dayScroll.get(key); return; }
       const L = layout(key, kind);
+      // The last scroll stop is a whole hour too.
+      const over = (timeline.scrollHeight - timeline.clientHeight) % L.pph;
+      if (over > 0) timeline.style.paddingBottom = `${parseFloat(getComputedStyle(timeline).paddingBottom) + L.pph - over}px`;
+      if (dayScroll.has(key)) { timeline.scrollTop = dayScroll.get(key); return; }
       const first = [...d.blocks].sort((a, b) => a.start - b.start)[0]?.start;
       const at = key === todayKey() ? nowHours() - 1 : (first ?? 9) - .5;
-      timeline.scrollTop = Math.max(0, timeToY(clamp(at, L.start, DAY_END), L));
+      // Rest on a whole hour, so the hours sit on the same lines as the writing beside them.
+      timeline.scrollTop = Math.max(0, Math.floor(timeToY(clamp(at, L.start, DAY_END), L) / L.pph) * L.pph);
     });
   }
   const aside = el('aside', { class: 'aside' });
@@ -548,7 +553,7 @@ function renderDayPage(key, { mini = false } = {}) {
     el('div', {}, label('done'), editable('div', 'ruled done-text', d.done, 'what got done', v => { d.done = v; save(); }, { multiline: true, label: 'Done' })),
     el('div', { class: 'notes' }, label('notes'), editable('div', 'ruled notes-text', d.notes, 'notes', v => { d.notes = v; save(); }, { multiline: true, label: 'Notes' })));
   if (mini && !phone.matches) aside.append(miniCal(key));
-  page.append(dayHead(key), el('div', { class: 'day-body' }, timeline, aside), habitsFoot(key));
+  page.append(head({ num: bigDate(key) }), el('div', { class: 'day-body' }, timeline, aside), habitsFoot(key));
   return page;
 }
 
@@ -577,7 +582,7 @@ function renderTimeline(container, key, kind = 'day') {
     }
     for (let h = Math.ceil(it.from); h <= it.to; h++) {
       const line = el('div', { class: 'hour', style: `top:${timeToY(h, L)}px` });
-      if (kind !== 'week') line.append(el('span', { class: 'hour-label mono' }, h === DAY_START || h % 12 === 0 || h === Math.ceil(it.from) ? fmtHour(h).toUpperCase() : fmtHourBare(h)));
+      if (kind !== 'week') line.append(el('span', { class: 'hour-label mono' }, h === DAY_START || h % 12 === 0 || h === Math.ceil(it.from) ? fmtHour(h) : fmtHourBare(h)));
       grid.append(line);
     }
   }
@@ -666,15 +671,15 @@ function renderTimeline(container, key, kind = 'day') {
   container.append(grid);
 }
 
-// The now line on today's page; everything above it is shaded.
+// The now line on today's page runs behind the blocks, never through their words;
+// its dot stays in the margin, and blocks that are over fade back.
 function renderNow(grid, key, L) {
-  let shade = grid.querySelector('.past-shade'), line = grid.querySelector('.now');
-  if (key !== todayKey()) { shade?.remove(); line?.remove(); return; }
-  const t = nowHours();
-  if (!shade) { shade = el('div', { class: 'past-shade' }); grid.append(shade); }
-  if (!line) { line = el('div', { class: 'now' }); grid.append(line); }
+  let line = grid.querySelector('.now');
+  const today = key === todayKey(), t = nowHours();
   const y = timeToY(clamp(t, DAY_START, DAY_END), L);
-  shade.style.height = `${y}px`;
+  for (const b of grid.querySelectorAll('.block')) b.classList.toggle('past', today && parseFloat(b.style.top) + parseFloat(b.style.height) <= y);
+  if (!today) { line?.remove(); return; }
+  if (!line) { line = el('div', { class: 'now' }); grid.prepend(line); }
   line.style.top = `${y}px`;
   line.hidden = t < DAY_START || t > DAY_END;
 }
@@ -889,7 +894,7 @@ function todoList(list, container, { onChange, focusKey, limit = 0, more } = {})
   shown.forEach(t => {
     const i = list.indexOf(t);
     const li = el('li', { class: `todo${t.done ? ' done' : ''}`, 'data-id': t.id });
-    if (t.from) li.append(el('span', { class: 'carried', title: `carried from ${shortDate(t.from)}` }, '→'));
+    if (t.from && t.text) li.append(el('span', { class: 'carried', title: `carried from ${shortDate(t.from)}` }, '→'));
     li.append(button(t.done ? '✓' : '', () => { t.done = !t.done; sfx(t.done ? 'tick' : 'untick'); onChange(); void account?.syncNow(); render(); }, { class: 'check', 'aria-label': t.done ? 'Mark not done' : 'Mark done', 'aria-pressed': String(!!t.done) }));
     const txt = editable('span', `todo-text hl-${t.color || 'none'}${t.color && t.color !== 'none' ? ' hl' : ''}`, t.text, '…', v => { t.text = v; onChange(); }, {
       label: 'Todo',
@@ -931,8 +936,8 @@ function habitsFoot(key) {
     }, { class: `habit hl-${HABIT_PENS[i % HABIT_PENS.length]}`, 'aria-pressed': String(on), title: streak ? `${streak} day${streak > 1 ? 's' : ''} in a row` : 'not held yet' }));
   });
   if (!state.habits.length) foot.append(el('span', { class: 'quiet ink-3' }, 'nothing tracked yet'));
-  else foot.append(el('span', { class: 'count mono' }, `${state.habits.filter(h => log[h.id]).length} / ${state.habits.length}`));
-  foot.append(button(state.habits.length ? 'edit' : '+ habit', () => openHabitEditor(key), { class: 'quiet', style: state.habits.length ? '' : 'margin-left:auto' }));
+  else if (state.habits.length > 3) foot.append(el('span', { class: 'count mono' }, `${state.habits.filter(h => log[h.id]).length} / ${state.habits.length}`));
+  foot.append(button(state.habits.length ? 'edit' : '+ habit', () => openHabitEditor(key), { class: 'quiet foot-edit' }));
   return foot;
 }
 function openHabitEditor(key) {
@@ -1362,9 +1367,10 @@ function renderJournal() {
 const stripes = (bar, dir = 90) => `linear-gradient(${dir}deg, ${bar.map((v, i) => `${v >= 0 ? MOODS[v][1] : '#f5f4ef'} ${i * 20}% ${(i + 1) * 20}%`).join(', ')})`;
 function moodPicker(key) {
   const wrap = el('div', { class: 'mood-picker' });
+  const brush = (name, color, i) => button(name, () => { moodBrush = i; render(); },
+    { class: `mood${i < 0 ? ' eraser' : ''}`, style: `--mood:${color}`, 'aria-pressed': String(moodBrush === i) });
   const brushes = el('div', { class: 'moods', role: 'group', 'aria-label': 'Mood brush' },
-    MOODS.map(([name, color], i) => button(name, () => { moodBrush = i; render(); }, { class: 'mood', style: `--mood:${color}`, 'aria-pressed': String(moodBrush === i) })),
-    button('erase', () => { moodBrush = -1; render(); }, { class: 'mood', style: '--mood:#f7f6f2', 'aria-pressed': String(moodBrush === -1) }));
+    MOODS.map(([name, color], i) => brush(name, color, i)), brush('erase', 'transparent', -1));
   const barEl = el('div', { class: 'mood-bar', role: 'group', 'aria-label': 'Mood through the day' });
   const cells = PARTS.map((part, i) => {
     const cell = el('span', { role: 'button', tabindex: 0, 'aria-label': `${part}: ${moodDay(key)[i] >= 0 ? MOODS[moodDay(key)[i]][0] : 'blank'}` });
@@ -1392,18 +1398,20 @@ function moodPicker(key) {
     const stroke = ev => { const i = clamp(at(ev), 0, 4); for (let j = Math.min(i, last); j <= Math.max(i, last); j++) paint(j); last = i; };
     trackPointer(e, barEl, { move: stroke, end: () => render(), click: () => render(), cancel: () => render() });
   });
-  wrap.append(el('div', { style: 'display:flex;align-items:center;gap:10px;flex-wrap:wrap' }, label('mood'), el('span', { style: 'margin-left:auto' }, brushes)),
+  wrap.append(el('div', { class: 'mood-top' }, label('mood'), brushes),
     barEl, el('div', { class: 'mood-labels mono' }, PARTS.map((p, i) => el('span', {}, phone.matches ? ['morn', 'mid', 'aft', 'eve', 'night'][i] : p))));
   return wrap;
 }
+const DUSK = 17;
 function gratitudeLists(key, { today = true } = {}) {
   const g = gratitudeDay(key);
   const commit = () => save();
-  const morning = el('div', { style: 'display:flex;flex-direction:column;gap:6px' },
-    label('grateful for'), numberedLines(g.grateful, 3, commit));
-  if (today) morning.append(label('what would make today good', { style: 'margin-top:6px' }), numberedLines(g.today, 2, commit));
-  const evening = el('div', { class: 'evening' }, label('good things today'), numberedLines(g.good, 3, commit),
-    label('what i learned', { style: 'margin-top:6px' }), numberedLines(g.learned, 1, commit));
+  const part = (name, list, count) => el('div', { class: 'part' }, label(name), numberedLines(list, count, commit));
+  const morning = el('div', { class: 'parts' }, part('grateful for', g.grateful, 3));
+  if (today) morning.append(part('what would make today good', g.today, 2));
+  // The evening half is plain paper until five, or until something is written there.
+  const dusk = key !== todayKey() || nowHours() >= DUSK || [...g.good, ...g.learned].some(Boolean);
+  const evening = el('div', { class: `evening parts${dusk ? ' dusk' : ''}` }, part('good things today', g.good, 3), part('what i learned', g.learned, 1));
   return [morning, evening];
 }
 function yearPixels(year, selected) {
@@ -1423,11 +1431,10 @@ function yearPixels(year, selected) {
   }
   return grid;
 }
-function gratitudeToday(key, actions = []) {
-  const date = fromKey(key);
-  return el('section', { class: 'page flush-bottom', 'aria-label': 'Gratitude today', 'data-place': `gratitude:${key}` },
-    head({ num: String(date.getDate()), numClass: key === todayKey() ? 'today' : '', stack: [DOW[date.getDay()], monthYear(key)], actions }),
-    moodPicker(key), ...gratitudeLists(key));
+// In the day book's spread the day page beside it already carries the date.
+function gratitudeToday(key, { dated = true } = {}) {
+  return el('section', { class: 'page mood-page flush-bottom', 'aria-label': 'Gratitude today', 'data-place': `gratitude:${key}` },
+    dated ? head({ num: bigDate(key) }) : null, moodPicker(key), ...gratitudeLists(key));
 }
 function renderGratitude() {
   const key = bookDay, date = fromKey(key);
@@ -1510,35 +1517,6 @@ function addIngredientsToTodo(item) {
 }
 
 /* ---------- morning pages: two pages of plain lines ---------- */
-let morningFeet = [];
-function morningPage(key, i) {
-  const cur = () => state.morningPages[key] || { pages: ['', ''] };
-  const date = fromKey(key);
-  const foot = el('footer', { class: 'page-foot mono' });
-  const update = () => {
-    const mp = cur(), total = words(mp.pages.join(' '));
-    const minutes = mp.startedAt && mp.lastAt ? Math.max(1, Math.round((new Date(mp.lastAt) - new Date(mp.startedAt)) / 60000)) : 0;
-    foot.replaceChildren(el('span', {}, i === 0 && mp.startedAt ? fmtClock(new Date(mp.startedAt)) : ''), el('span', {}, i === 1 && total ? `${total} WORDS${minutes ? ` · ${minutes} MIN` : ''}` : ''));
-    const stats = document.querySelector('[data-words]');
-    if (stats) stats.textContent = `${total} words`;
-  };
-  morningFeet.push(update);
-  const text = editable('div', 'ruled morning-text', cur().pages[i], i === 0 ? 'just start writing.' : '', v => {
-    const page = morningDay(key);
-    if (page.pages[i] === v) return;
-    page.pages[i] = v;
-    const now = new Date().toISOString();
-    page.startedAt ||= now; page.lastAt = now;
-    save(); morningFeet.forEach(f => f());
-  }, { multiline: true, label: `Morning pages, page ${i + 1}` });
-  update();
-  const mp = cur();
-  const page = el('section', { class: 'page', 'aria-label': `Morning pages, page ${i + 1}`, 'data-place': `morning:${key}:${i}` });
-  page.append(head({ num: el('h1', { class: `num${key === todayKey() ? ' today' : ''}`, style: i ? 'visibility:hidden' : '' }, String(date.getDate())),
-    stack: i ? [] : [DOW[date.getDay()], monthYear(key)], actions: [el('span', { class: 'mono ink-2' }, `PAGE ${i + 1} OF 2`)] }));
-  page.append(text, foot);
-  return page;
-}
 /* ---------- flowing pages: fixed leaves that writing runs across ---------- */
 // Morning pages, idea notes and book journals are real pages: they don't scroll.
 // When one is full the words carry on at the top of the next, and an empty page
@@ -1574,13 +1552,13 @@ function flowLeaf(running) {
 // writing goes in body. heading(item) is the line an entry starts under.
 // Leaves with a footer.turns get ‹ back, more › and + page in it.
 function flowBook({ key, before = [], items, commit, page, min = 1, start = 0, slotClass = 'ruled writing',
-  heading = () => null, placeholder = () => '', addPages = true }) {
+  heading = () => null, placeholder = () => '', addPages = true, host = book, onTurn = null, facing = false }) {
   const per = onePage() ? 1 : 2;
   const built = [];
-  let pages = [], at = leafAt.get(key) ?? start, composing = false;
+  let pages = [], at = leafAt.get(key) ?? start, composing = false, shown = null;
   const mirror = el('div', { 'aria-hidden': 'true' });
-  book.classList.add('flowing');
-  book.append(...before, mirror);
+  host.classList.add('flowing');
+  host.append(...before, mirror);
   const pageOf = i => {
     if (built[i]) return built[i];
     const b = built[i] = { ...page(i), slots: [], sig: null };
@@ -1619,7 +1597,10 @@ function flowBook({ key, before = [], items, commit, page, min = 1, start = 0, s
   }
   const leaves = () => [...before, ...built.slice(0, pages.length).map(b => b.leaf)];
   function layout(from = 0) {
-    pages = Flow.paginate(items, fits, { min, keep: pages.slice(0, Math.max(0, from)) });
+    const keep = pages.slice(0, Math.max(0, from));
+    pages = Flow.paginate(items, fits, { min, keep });
+    // A last left-hand page gets its ruled facing page too.
+    if (facing && pages.length % per) pages = Flow.paginate(items, fits, { min: pages.length + 1, keep });
     built.splice(pages.length).forEach(b => b.leaf.remove());
     pages.forEach((_, i) => fill(i));
     mirror.replaceChildren();
@@ -1631,6 +1612,9 @@ function flowBook({ key, before = [], items, commit, page, min = 1, start = 0, s
     at = Math.max(0, Math.min(Math.floor(at / per) * per, Math.ceil(all.length / per) * per - per));
     leafAt.set(key, at);
     all.forEach((leaf, i) => leaf.classList.toggle('off', i < at || i >= at + per));
+    const was = shown;
+    shown = { at, count: all.length };
+    if (onTurn && (was?.at !== at || was?.count !== all.length)) onTurn(was && was.at !== at ? all[at > was.at ? at : Math.min(at + per, all.length) - 1] : null, at > (was?.at ?? 0) ? 1 : -1);
     const n = pages.length;
     built.slice(0, n).forEach((b, i) => b.decorate?.(i, n, pages[i]));
     // Feet marked .turns carry the page turns: back on the first leaf showing,
@@ -1641,7 +1625,7 @@ function flowBook({ key, before = [], items, commit, page, min = 1, start = 0, s
       const i = li - before.length, first = li === at, last = li === Math.min(at + per, all.length) - 1;
       foot.replaceChildren(
         el('span', {}, first && at > 0 ? button('‹ back', () => turn(-1), { class: 'quiet' }) : null),
-        el('span', {}, i >= 0 && n > 1 ? `PAGE ${i + 1} OF ${n}` : ''),
+        el('span', { class: 'folio' }, i >= 0 && all.length > per ? String(i + 1) : ''),
         el('span', { class: 'turn-next' }, last && li < all.length - 1 ? button('more ›', () => turn(1), { class: 'quiet' }) : null,
           addPages && li === all.length - 1 ? button('+ page', addPage, { class: 'quiet' }) : null));
     });
@@ -1705,7 +1689,9 @@ function flowBook({ key, before = [], items, commit, page, min = 1, start = 0, s
   // Lay out once the book has its size, before anything is drawn.
   pageOf(0);
   queueMicrotask(() => { if (mirror.isConnected) layout(); });
-  return { turn, toEnd };
+  // Whether there is a page to turn to that way.
+  const can = direction => at + direction * per >= 0 && at + direction * per < leaves().length;
+  return { turn, toEnd, can };
 }
 
 /* ---------- morning pages: one book of mornings, one after another ---------- */
@@ -1759,28 +1745,56 @@ function renderMorning() {
   });
 }
 
+// One day's morning in the day book. The same words as in the morning pages
+// notebook, laid across facing pages: when one is full, the pen moves to the next.
+function dayMorning(key, host, { onTurn, opens }) {
+  const stats = el('span', { class: 'count' }, morningStats(key).toLowerCase());
+  return flowBook({
+    host, onTurn, key: `daybook-morning:${key}`, min: onePage() ? 1 : 2, slotClass: 'ruled morning-text', addPages: false, facing: true,
+    items: [{ text: (state.morningPages[key]?.pages || []).filter(Boolean).join('\n\n') }],
+    placeholder: () => 'just start writing.',
+    commit: (_, text) => {
+      const mp = morningDay(key), now = new Date().toISOString();
+      mp.pages = [text]; mp.startedAt ||= now; mp.lastAt = now;
+      save();
+      stats.textContent = morningStats(key).toLowerCase();
+      host.closest('.binder').querySelector('.divider-tabs i').classList.toggle('written', words(text) > 0);
+    },
+    page: i => {
+      const body = el('div', { class: 'flow-body' });
+      const leaf = el('section', { class: 'page', 'aria-label': `Morning pages, page ${i + 1}`, 'data-place': `morning:${key}:${i}` },
+        i ? null : head({ num: bigDate(key), actions: [stats] }), body, el('footer', { class: 'page-foot mono turns' }));
+      return { leaf: i ? leaf : opens(leaf), body };
+    },
+  });
+}
+
 /* ---------- day book: a binder of today's pages from the real books ---------- */
-let daybookAt = 'm1';      // the page the binder is open to
+let daybookAt = 'morning'; // the section the binder is open to
 let daybookFlip = '';
 let daybookChunks = [];    // the spreads (or single pages) as last laid out
 // ‹ and › turn to the previous or next spread; the day book only has a few pages.
 function flipDayBook(direction) {
+  if (daybookAt === 'morning' && flowing?.turn(direction)) return;
   const at = daybookChunks.findIndex(c => c.includes(daybookAt));
   const next = daybookChunks[at + direction];
   if (!next) return;
+  // Paging back into the morning lands on its last page, not its first.
+  if (next[0] === 'morning') leafAt.set(`daybook-morning:${bookDay}`, Infinity);
   daybookFlip = direction > 0 ? 'flip-next' : 'flip-prev';
   daybookAt = next[0]; render();
 }
 function renderDayBook() {
-  const key = bookDay, date = fromKey(key), pages = state.settings.dayBook;
+  const key = bookDay, pages = state.settings.dayBook;
   const mp = state.morningPages[key];
   const done = { morning: !!mp && words(mp.pages.join(' ')) > 0, schedule: dayData(key).blocks.length > 0, mood: !!state.moodBar[key] || gratitudeDay(key).grateful.some(Boolean) };
-  // The pages follow from settings; the binder lays them out two to a spread,
-  // or one at a time on a single page, and a lone last page stands by itself.
-  const order = [pages.morning && 'm1', pages.morning && 'm2', pages.schedule && 'day', pages.mood && 'mood'].filter(Boolean);
+  // Morning pages have as many pages as the writing needs. The rest follow two to
+  // a spread, or one at a time on a single page, and a lone last page stands by itself.
+  const rest = [pages.schedule && 'day', pages.mood && 'mood'].filter(Boolean);
+  const order = [pages.morning && 'morning', ...rest].filter(Boolean);
   const per = onePage() ? 1 : 2;
-  const chunks = [];
-  for (let i = 0; i < order.length; i += per) chunks.push(order.slice(i, i + per));
+  const chunks = pages.morning ? [['morning']] : [];
+  for (let i = 0; i < rest.length; i += per) chunks.push(rest.slice(i, i + per));
   let at = chunks.findIndex(c => c.includes(daybookAt));
   if (at < 0) { at = 0; daybookAt = order[0]; }
   daybookChunks = chunks;
@@ -1790,36 +1804,36 @@ function renderDayBook() {
     daybookFlip = to > at ? 'flip-next' : 'flip-prev';
     daybookAt = id; render();
   };
-  const steps = [['morning', 'morning pages', 'm1'], ['schedule', 'schedule', 'day'], ['mood', 'mood + gratitude', 'mood']].filter(([k]) => pages[k]);
-  const now = steps.find(([k]) => !done[k])?.[0];
   const surfaceEl = el('div', { class: 'binder-surface' });
-  surfaceEl.append(el('div', { class: 'binder-head' }, el('span', { class: 'num' }, String(date.getDate())),
-    el('div', { class: 'stack mono', style: 'display:flex;flex-direction:column;line-height:14px' }, el('span', {}, `DAY BOOK · ${DOW[date.getDay()]}`), el('span', { style: 'color:var(--ink-2)' }, monthYear(key))),
-    el('div', { class: 'steps' }, steps.map(([k, name, id]) => button(name, () => flipTo(id), { class: `step${done[k] ? ' done' : k === now ? ' current' : ''}`, 'data-mark': done[k] ? '✓' : '', 'aria-current': String(chunks[at].includes(id)) })))));
   if (!order.length) { surfaceEl.append(el('p', { class: 'empty-line', style: 'width:min(1180px,100%);margin:0 auto' }, 'choose the day book pages in settings.')); book.className = 'book binder-host'; delete book.dataset.cover; book.append(surfaceEl); return; }
-  const tabs = [['morning pages', BOOKS.morning.cover, 'm1'], ['page 2', BOOKS.morning.cover, 'm2'], ['day', BOOKS.planner.cover, 'day'], ['gratitude', BOOKS.gratitude.cover, 'mood']]
-    .filter(([, , id]) => order.includes(id) && (id !== 'm2' || per === 1));
+  // One set of tabs: where you are, and a dot that fills once a page has been written.
+  const tabs = [[phone.matches ? 'morning' : 'morning pages', BOOKS.morning.cover, 'morning', done.morning], ['day', BOOKS.planner.cover, 'day', done.schedule], ['gratitude', BOOKS.gratitude.cover, 'mood', done.mood]]
+    .filter(([, , id]) => order.includes(id));
   // The binder holds the books' own pages, at the planner's paper size.
-  const link = (text, go) => button(text, go, { class: 'quiet' });
+  // A small arrow in the corner opens the book a page belongs to.
+  const opens = (page, name, go) => { page.append(button([el('span', {}, name), '↗'], go, { class: 'open-book', 'aria-label': `Open ${name}`, title: `open ${name}` })); return page; };
   const shown = chunks[at];
-  const leaves = shown.map(id => {
-    if (id === 'm1' || id === 'm2') {
-      const page = morningPage(key, id === 'm1' ? 0 : 1);
-      if (id === 'm1') page.querySelector('.head .actions')?.prepend(link('open ↗', () => { surface = 'morning'; render(); }));
-      return page;
-    }
-    if (id === 'day') {
-      const day = renderDayPage(key, { mini: shown.length === 1 });
-      day.querySelector('.head').append(el('div', { class: 'actions', style: 'margin-left:14px' }, link('open ↗', () => setMode('day', key))));
-      return day;
-    }
-    return gratitudeToday(key, [link('open ↗', () => { surface = 'gratitude'; render(); })]);
+  const morning = shown[0] === 'morning';
+  const leaves = morning ? [] : shown.map(id => {
+    if (id === 'day') return opens(renderDayPage(key, { mini: shown.length === 1 }), 'planner', () => setMode('day', key));
+    return opens(gratitudeToday(key, { dated: shown.length === 1 }), 'gratitude', () => { surface = 'gratitude'; render(); });
   });
-  const lone = leaves.length === 1;
+  const lone = morning ? per === 1 : leaves.length === 1;
   const binder = el('div', { class: `binder${lone && per === 2 ? ' half' : ''}` },
     el('div', { class: 'divider-tabs', role: 'tablist', 'aria-label': 'Day book sections' },
-      tabs.map(([name, c, id]) => button(name, () => flipTo(id), { role: 'tab', style: `--tab-c:${c}`, 'aria-selected': String(shown.includes(id)), 'aria-current': String(shown.includes(id)) }))),
+      tabs.map(([name, c, id, written]) => button([el('i', { class: written ? 'written' : '' }), name], () => flipTo(id), { role: 'tab', style: `--tab-c:${c}`, 'aria-label': written ? `${name}, written` : name, 'aria-selected': String(shown.includes(id)), 'aria-current': String(shown.includes(id)) }))),
     el('div', { class: `binder-leaves${lone ? ' one' : ''} ${daybookFlip}` }, ['18%', '50%', '82%'].map(top => el('span', { class: 'ring', style: `top:${top}` })), leaves));
+  if (morning) flowing = dayMorning(key, binder.querySelector('.binder-leaves'), {
+    opens: page => opens(page, 'morning pages', () => { surface = 'morning'; render(); }),
+    // A page turned inside the morning swings over the rings like any other.
+    onTurn(leaf, direction) {
+      renderBar();
+      if (!leaf || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      const next = direction > 0 && per === 2;
+      leaf.style.transformOrigin = next ? 'right center' : 'left center';
+      leaf.animate([{ transform: `rotateY(${next ? 88 : -88}deg)` }, { transform: 'none' }], { duration: 700, easing: 'cubic-bezier(.3, .7, .2, 1)' });
+    },
+  });
   daybookFlip = '';
   surfaceEl.append(binder);
   book.className = 'book binder-host';
@@ -1838,8 +1852,7 @@ function openBook(kind) {
 }
 function renderShelf() {
   shelfEl.replaceChildren();
-  const pile = el('div', { class: `pile${arriving ? ' arrive' : ''}` });
-  arriving = false;
+  const pile = el('div', { class: 'pile' });
   const wide = phone.matches ? 30 : 0;
   for (const kind of PILE) {
     if (!state.shelf[kind]) continue;
@@ -2383,28 +2396,45 @@ const STAY_LOCAL = 'dayblock.stay-local.v1';     // chose "stay on this device" 
 let onboarding = false, greeting = false, greetingRun = 0, nudgedOnOpen = false;
 const onboardEl = $('#onboarding');
 const onboard = { name: '', local: false, picked: '' };
+// The entrance is a sheet of translucent note paper over the shelf, with an otter
+// stuck to its corner. The boxes are drawn and ticked by hand.
+const penBox = (on = false, fresh = false) => {
+  const n = el('span', { class: `pen-box${on ? ' on' : ''}${fresh ? ' fresh' : ''}`, 'aria-hidden': 'true' });
+  n.innerHTML = '<svg viewBox="0 0 24 24"><path d="M12.4 3.4C7 2.8 3.300 6.600 3.300 12c0 5.300 3.500 8.900 8.800 8.800 5.200-.1 8.700-3.800 8.600-9C20.600 6.900 17 3.200 11 3.700"/><path class="tick" pathLength="1" d="M7.400 12.200c1.700 1.200 2.900 2.600 3.800 4.400C13.200 11.400 16.900 6.600 22.600 2.600"/></svg>';
+  return n;
+};
+const otter = () => el('img', { class: 'note-otter', src: stickerSrc('hello'), alt: '', draggable: 'false' });
+const longDay = date => `${WEEKDAYS[date.getDay()]}, ${MONTHS[date.getMonth()].toLowerCase()} ${date.getDate()}`;
 function renderOnboarding() {
+  document.body.classList.add('entering');
   onboardEl.hidden = false;
   const signed = !!accountStatus.user;
   const named = !!onboard.name.trim(), stored = signed || onboard.local, picked = !!onboard.picked;
   const ready = named && stored && picked;
   const focused = document.activeElement?.id === 'onboardName';
-  const box = on => el('span', { class: 'box', 'aria-hidden': 'true' }, on ? '✓' : '');
+  // A tick is drawn once, when it is earned, not again on every keystroke.
+  const ticked = onboard.ticked ||= {};
+  const box = (what, on) => { const fresh = on && !ticked[what]; ticked[what] = on; return penBox(on, fresh); };
   const nameInput = el('input', { id: 'onboardName', value: onboard.name, placeholder: 'your name', 'aria-label': 'Your name', autocomplete: 'given-name' });
   nameInput.oninput = () => { onboard.name = nameInput.value; renderOnboarding(); };
   nameInput.onkeydown = e => { if (e.key === 'Enter' && !stored && accountStatus.available) account.signIn(); };
   const tasks = [
-    el('div', { class: `task${named ? ' done' : ''}` }, box(named), el('span', { class: 'text' }, 'write your name')),
-    button([box(stored), el('span', { class: 'text' }, 'sign in with Google')], () => { if (accountStatus.available && !signed) account.signIn(); else if (!accountStatus.available) { onboard.local = true; renderOnboarding(); } }, { class: `task${stored ? ' done' : ''}`, disabled: stored }),
-    !signed && !onboard.local ? button(accountStatus.available ? 'skip for now · this device only' : 'sign-in isn’t set up yet · keep it on this device', () => { onboard.local = true; renderOnboarding(); }, { class: 'aside-link' }) : null,
-    el('div', { class: `task${picked ? ' done' : ''}` }, box(picked), el('span', { class: 'text' }, 'favorite color'),
-      el('span', { class: 'dots' }, ['butter', 'rose', 'seafoam', 'peri', 'clay', 'moss'].map(c => button('', () => { onboard.picked = c; renderOnboarding(); }, { class: `hl-${c}`, 'aria-pressed': String(onboard.picked === c), 'aria-label': PEN_NAMES[c] })))),
-    button([box(false), el('span', { class: 'text' }, 'start with your shelf →')], finishOnboarding, { class: 'task', disabled: !ready, style: ready ? '' : 'cursor:default' }),
+    el('div', { class: `task${named ? ' done' : ''}` }, box('name', named), el('span', { class: 'text' }, 'write your name')),
+    button([box('stored', stored), el('span', { class: 'text' }, onboard.local && !signed ? 'keep it on this device' : 'sign in with Google')], () => { if (accountStatus.available && !signed) account.signIn(); else if (!accountStatus.available) { onboard.local = true; renderOnboarding(); } }, { class: `task${stored ? ' done' : ''}`, disabled: stored }),
+    !signed && !onboard.local ? button(accountStatus.available ? 'or keep it on this device' : 'sign-in isn’t set up yet, so keep it on this device', () => { onboard.local = true; renderOnboarding(); }, { class: 'aside-link' }) : null,
+    el('div', { class: `task${picked ? ' done' : ''}` }, box('picked', picked), el('span', { class: 'text' }, 'pick a color'),
+      el('span', { class: 'dots' }, ['butter', 'rose', 'seafoam', 'peri', 'clay', 'moss'].map(c => button('', () => { onboard.picked = c; renderOnboarding(); }, { class: `hl-${c}`, 'aria-pressed': String(onboard.picked === c), 'aria-label': PEN_NAMES[c], title: PEN_NAMES[c] })))),
+    button('open your shelf →', finishOnboarding, { class: 'note-go', disabled: !ready }),
   ];
   // Keep the same post-it so it drops in once, not on every keystroke.
   let postit = onboardEl.querySelector('.postit:not(.welcome)');
-  if (!postit) { postit = el('div', { class: 'postit', role: 'dialog', 'aria-label': 'Welcome to Dayblock' }); onboardEl.replaceChildren(postit); }
-  postit.replaceChildren(el('div', { class: 'hi' }, el('span', {}, 'hi, I am'), nameInput), ...tasks.filter(Boolean));
+  if (!postit) { postit = el('div', { class: 'postit', role: 'dialog', 'aria-label': 'Welcome to Dayblock' }); onboardEl.replaceChildren(el('div', { class: 'daylight', 'aria-hidden': 'true' }), postit); }
+  // The note takes on the colour you pick.
+  postit.className = `postit${picked ? ` tinted hl-${onboard.picked}` : ''}`;
+  const sticker = postit.querySelector('.note-otter') || otter();
+  if (!sticker.isConnected) postit.append(sticker);
+  postit.querySelectorAll(':scope > :not(.note-otter)').forEach(n => n.remove());
+  postit.append(el('label', { class: 'hi' }, el('span', {}, 'hi, i’m'), nameInput), ...tasks.filter(Boolean));
   if (focused || !onboard.name) { nameInput.focus(); nameInput.setSelectionRange(nameInput.value.length, nameInput.value.length); }
 }
 function finishOnboarding() {
@@ -2416,13 +2446,15 @@ function finishOnboarding() {
   rememberWelcome(state.user.name);
   onboarding = false;
   onboardEl.classList.add('leaving');
-  arriving = true; surface = 'shelf'; render();
+  document.body.classList.remove('entering');   // the shelf comes into focus as the note lifts away
+  surface = 'shelf'; render();
   setTimeout(() => { onboardEl.hidden = true; onboardEl.classList.remove('leaving'); }, 820);
 }
 // Signing in on a new device to an account that already knows you: no post-it
 // chores, just hello and the shelf.
 function welcomeReturningAccount() {
   onboarding = false;
+  document.body.classList.remove('entering');
   state.onboarded = true;
   rememberWelcome(state.user.name);
   showWelcomeBack({ to: 'shelf' });
@@ -2442,8 +2474,7 @@ function showWelcomeBack({ to = 'planner' } = {}) {
   onboardEl.classList.remove('leaving');
   onboardEl.replaceChildren(el('div', { class: `postit welcome tinted hl-${welcomeTint()}`, role: 'status' },
     el('p', { class: 'hello' }, name ? ['welcome back, ', el('strong', {}, name)] : 'welcome back'),
-    el('p', { class: 'mono when' }, `${DOW[now.getDay()]} · ${now.getDate()} ${MONTHS[now.getMonth()]}`.toUpperCase()),
-    el('p', { class: 'quiet' }, to === 'planner' ? 'opening today…' : 'here’s your shelf')));
+    el('p', { class: 'when' }, longDay(now)), otter()));
   const run = ++greetingRun;
   const leave = () => { if (run === greetingRun) closeGreeting(); };
   onboardEl.onclick = leave;
@@ -2470,11 +2501,12 @@ function signInNudge() {
     if (item.closest('.hole-list').classList.contains('chosen')) return;
     item.closest('.hole-list').classList.add('chosen');
     item.classList.add('filled');
+    item.querySelector('.pen-box').classList.add('on', 'fresh');
     item.setAttribute('aria-checked', 'true');
-    setTimeout(act, 420);
+    setTimeout(act, 620);
   };
   const hole = (text, act) => {
-    const item = el('button', { type: 'button', class: 'hole', role: 'checkbox', 'aria-checked': 'false' }, el('span', { class: 'dot', 'aria-hidden': 'true' }), el('span', { class: 'text' }, text));
+    const item = el('button', { type: 'button', class: 'hole', role: 'checkbox', 'aria-checked': 'false' }, penBox(), el('span', { class: 'text' }, text));
     item.onclick = () => choose(item, act);
     return el('li', {}, item);
   };
@@ -2483,7 +2515,7 @@ function signInNudge() {
     el('p', { class: 'sub' }, 'you’re signed out on this device.'),
     el('ul', { class: 'hole-list' },
       hole('sign in with Google', () => { closeGreeting(); account.signIn(); }),
-      hole('stay on this device', () => { try { localStorage.setItem(STAY_LOCAL, '1'); } catch (_) { /* asks again next time */ } closeGreeting(); }))));
+      hole('stay on this device', () => { try { localStorage.setItem(STAY_LOCAL, '1'); } catch (_) { /* asks again next time */ } closeGreeting(); })), otter()));
   onboardEl.querySelector('button').focus();
 }
 /* ================= the bottom bar ================= */
@@ -2497,9 +2529,9 @@ function renderBar() {
   const settings = () => phone.matches || !['shelf', 'planner', 'daybook'].includes(surface) ? null : b('settings', toggleSettings, { class: 'settings-btn', 'aria-expanded': String(settingsOpen) });
   const shelfBtn = () => b('shelf', () => { surface = 'shelf'; closeAddSheet(); sfx('close'); render(); }, { class: 'first' });
   const dbAt = daybookChunks.findIndex(c => c.includes(daybookAt));
-  const flipping = surface === 'daybook';
-  const dates = () => [b('‹', () => navigate(-1), { class: 'arrow', 'aria-label': flipping ? 'Previous page' : 'Previous', title: flipping ? 'previous page (←)' : 'previous (←)', disabled: flipping && dbAt <= 0 }), b('today', goToday, { class: 'strong' }),
-    b('›', () => navigate(1), { class: 'arrow', 'aria-label': flipping ? 'Next page' : 'Next', title: flipping ? 'next page (→)' : 'next (→)', disabled: flipping && dbAt >= daybookChunks.length - 1 }), el('span', { class: 'range' }, rangeText())];
+  const flipping = surface === 'daybook', inMorning = flipping && daybookAt === 'morning' ? flowing : null;
+  const dates = () => [b('‹', () => navigate(-1), { class: 'arrow', 'aria-label': flipping ? 'Previous page' : 'Previous', title: flipping ? 'previous page (←)' : 'previous (←)', disabled: flipping && dbAt <= 0 && !inMorning?.can(-1) }), b('today', goToday, { class: 'strong' }),
+    b('›', () => navigate(1), { class: 'arrow', 'aria-label': flipping ? 'Next page' : 'Next', title: flipping ? 'next page (→)' : 'next (→)', disabled: flipping && dbAt >= daybookChunks.length - 1 && !inMorning?.can(1) }), flipping ? null : el('span', { class: 'range' }, rangeText())];
   const primary = (text, fn) => phone.matches && text ? b(text, fn) : null;
   switch (surface) {
     case 'shelf':
@@ -2532,7 +2564,8 @@ function renderBar() {
 function frame() {
   const barH = phone.matches ? 56 : 52;
   const navH = phone.matches ? 48 : 30 + 16;
-  const height = Math.max(320, innerHeight - barH - navH - 12);
+  // The day book has no strip above it, so its paper takes that room.
+  const height = Math.max(320, innerHeight - barH - (surface === 'daybook' && !phone.matches ? 44 : navH + 12));
   const fit = window.DayblockLayout.fitBook({ width: innerWidth, paperHeight: height, single: onePage(), phone: phone.matches, marginRequested: !!prefs().margin });
   const wide = surface === 'planner' && (isWeek() || isMonth());
   const width = phone.matches ? innerWidth - 20 : wide ? Math.min(innerWidth - 48 - (prefs().margin && innerWidth - 304 >= 900 ? 256 : 0), onePage() ? 760 : 1180) : Math.min(fit.width, onePage() ? 640 : 1120);
@@ -2576,7 +2609,7 @@ function render() {
   toggle.title = prefs().margin && !margin ? 'the desk is tucked away to keep the book full size. it comes back when there is room.' : 'your stickies and week card beside the book';
 
   book.replaceChildren();
-  morningFeet = []; flowing = null;
+  flowing = null;
   book.removeAttribute('data-cover');
   switch (surface) {
     case 'planner':
