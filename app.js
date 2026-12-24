@@ -1985,8 +1985,13 @@ function renderStack() {
 /* ================= stickers: peel one off the sheet, press it onto a page ================= */
 // Kyra's critters. Each placed sticker remembers its page and where on it, as a
 // fraction of the page, so it stays put across screen sizes.
-const STICKERS = [['acorn', 'squirrel with an acorn'], ['boba', 'bear with boba'], ['lift', 'koala lifting'], ['stretch', 'koala stretching'],
-  ['hello', 'otter saying hi'], ['strawberry', 'otter with a strawberry'], ['stump', 'beaver by a stump']];
+const STICKERS = [
+  ['toast', 'bear with buttered toast'], ['coffee', 'otter with a big coffee'], ['noodles', 'bear eating noodles'], ['baking', 'beaver baking cookies'], ['boba', 'bear with boba'],
+  ['work', 'koala at a laptop'], ['focus', 'koala at a desk'], ['meeting', 'otters in a meeting'], ['study', 'squirrel with a book'], ['hello', 'otter saying hi'],
+  ['groceries', 'beaver with groceries'], ['shopping', 'cat with a tote bag'], ['cleaning', 'beaver sweeping'], ['laundry', 'bear in the laundry'], ['plants', 'otter watering a plant'],
+  ['movie', 'raccoon watching a movie'], ['music', 'friends sharing headphones'], ['bike', 'squirrel on a bike'], ['lift', 'koala lifting'], ['stretch', 'koala stretching'],
+  ['strawberry', 'otter with a strawberry'], ['acorn', 'squirrel with an acorn'], ['stump', 'beaver by a stump'], ['bedtime', 'bear in bed'], ['moon', 'koala asleep on the moon'],
+];
 const stickerSrc = art => `./stickers/${art}.webp`;
 const stickerName = art => STICKERS.find(([a]) => a === art)?.[1] || 'sticker';
 const stickerEl_ = $('#stickerSheet');
@@ -2117,7 +2122,8 @@ function dragSticker(e, { art, from = null, origin }) {
 function openStickers() {
   closePopover(); closeQuickNote();
   stickerEl_.replaceChildren(
-    el('div', { class: 'sheet-grid' }, el('span', { class: 'sheet-pack', 'aria-hidden': 'true' }, 'kyra’s critters'), STICKERS.map(([art, name]) => {
+    el('span', { class: 'sheet-pack', 'aria-hidden': 'true' }, 'kyra’s critters'),
+    el('div', { class: 'sheet-grid' }, STICKERS.map(([art, name]) => {
       const cell = el('button', { type: 'button', class: 'sheet-sticker', 'aria-label': `${name}: drag onto a page` }, el('img', { src: stickerSrc(art), alt: '', draggable: 'false' }));
       cell.addEventListener('pointerdown', e => dragSticker(e, { art, origin: cell }));
       return cell;
