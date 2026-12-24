@@ -253,7 +253,7 @@ function carryOver() {
 }
 
 /* ---------- time layout (work / off / all hours) ---------- */
-const PPH = { day: 48, week: 24, phone: 44 };
+const PPH = { day: 40, week: 19, phone: 44 };   // a day's hour is two lines of the page
 function layout(key = cursor, kind = 'day') {
   const H = bookFrame?.height || Math.max(320, innerHeight - 140);
   const paperHeight = kind === 'week' ? H : 16 * PPH[kind] + 150;
@@ -272,9 +272,9 @@ function positionBlock(node, start, end, L) {
   const shown = node.classList.contains('ghost') ? h : Math.max(h, 18);
   node.style.top = `${top + 1}px`;
   node.style.height = `${shown}px`;
-  node.classList.toggle('compact', h < 40);
-  node.classList.toggle('tiny', h < 24);
-  node.classList.toggle('roomy', h >= 60);
+  node.classList.toggle('compact', h < 34);
+  node.classList.toggle('tiny', h < 20);
+  node.classList.toggle('roomy', h >= 56);
   node.classList.toggle('very-roomy', h >= 82);
 }
 
@@ -999,7 +999,7 @@ function renderWeek() {
   if (phone.matches) { page.append(...days.map(weekListRow)); book.append(page); return; }
   const L = layout(start, 'week');
   const gutter = el('div', { class: 'week-gutter' });
-  const labels = el('div', { style: `position:relative;margin-top:51px;height:${L.height}px` });
+  const labels = el('div', { style: `position:relative;margin-top:47px;height:${L.height}px` });
   for (const it of L.items) if (it.type === 'seg') for (let h = Math.ceil(it.from); h <= it.to; h++) if (h % 2 === 0) labels.append(el('span', { class: 'hour-label mono', style: `top:${timeToY(h, L)}px` }, String(h12(h))));
   gutter.append(labels);
   const grid = el('div', { class: 'week-grid' }, gutter);
@@ -1305,7 +1305,7 @@ function renderReading() {
     head({ num: 'book log', stack: ['CONTENTS', `${visible.length} BOOKS · ${finished} FINISHED`], actions: [archiveToggle(), phone.matches ? null : button('+ add book', addBook, { class: 'quiet' })] }));
   const right = el('section', { class: 'page', 'aria-label': 'Book log contents, continued' }, head({ num: 'book log', stack: ['CONTENTS', ''], ghost: true }));
   if (!visible.length) left.append(el('p', { class: 'empty-line' }, showArchived ? 'nothing archived.' : 'no books yet. add one you are reading now.'));
-  const perPage = onePage() ? Infinity : Math.max(4, Math.floor(((bookFrame?.height || 700) - 150) / 48));
+  const perPage = onePage() ? Infinity : Math.max(4, Math.floor(((bookFrame?.height || 700) - 130) / 40));
   visible.forEach((x, i) => (i < perPage ? left : right).append(indexRow({ folio: pad(i + 1), title: x.title || 'untitled book', by: x.detail, heart: x.liked,
     meta: readMeta(x), strong: x.status === 'reading', onclick: () => openJournal(x) })));
   book.dataset.cover = 'reading';
@@ -2396,14 +2396,42 @@ const STAY_LOCAL = 'dayblock.stay-local.v1';     // chose "stay on this device" 
 let onboarding = false, greeting = false, greetingRun = 0, nudgedOnOpen = false;
 const onboardEl = $('#onboarding');
 const onboard = { name: '', local: false, picked: '' };
-// The entrance is a sheet of translucent note paper over the shelf, with an otter
-// stuck to its corner. The boxes are drawn and ticked by hand.
+// The entrance is a sheet of translucent note paper on a bare desk, in the light of
+// a window. The boxes are drawn and ticked by hand.
 const penBox = (on = false, fresh = false) => {
   const n = el('span', { class: `pen-box${on ? ' on' : ''}${fresh ? ' fresh' : ''}`, 'aria-hidden': 'true' });
   n.innerHTML = '<svg viewBox="0 0 24 24"><path d="M12.4 3.4C7 2.8 3.300 6.600 3.300 12c0 5.300 3.500 8.900 8.800 8.800 5.200-.1 8.700-3.800 8.600-9C20.600 6.900 17 3.200 11 3.700"/><path class="tick" pathLength="1" d="M7.400 12.200c1.700 1.200 2.900 2.600 3.800 4.400C13.200 11.400 16.900 6.600 22.600 2.600"/></svg>';
   return n;
 };
-const otter = () => el('img', { class: 'note-otter', src: stickerSrc('hello'), alt: '', draggable: 'false' });
+// The light of a window falling across a surface: panes that widen and soften the
+// further they land, and a branch outside that moves a little. It is drawn twice, on
+// the desk and again on the note, so the note sits in the same light.
+function windowLight(where) {
+  const [tl, tr, br, bl] = [[250, -170], [800, -250], [1130, 850], [430, 1010]];
+  const at = (u, v) => {
+    const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+    return mix(mix(tl, tr, u), mix(bl, br, u), v).map(n => n.toFixed(1)).join(' ');
+  };
+  const COLS = [[0, .475], [.525, 1]], ROWS = [[0, .235], [.262, .487], [.513, .738], [.765, 1]];
+  const panes = COLS.flatMap(([u0, u1]) => ROWS.map(([v0, v1]) => `M${at(u0, v0)}L${at(u1, v0)}L${at(u1, v1)}L${at(u0, v1)}Z`)).join('');
+  // One twig: a bent stem with leaves on alternate sides, each a little different.
+  const twig = (x, y, turn, size, n) => {
+    let leaves = '';
+    for (let i = 0; i < n; i++) {
+      const t = (i + 1) / n, px = 210 * t, py = 46 * t * t, side = i % 2 ? 1 : -1;
+      const len = (46 - 16 * t) * (1 + .16 * Math.sin(i * 2.3)), fat = len * (.3 + .05 * Math.cos(i * 1.7));
+      leaves += `<path transform="translate(${px.toFixed(1)} ${py.toFixed(1)}) rotate(${(24 * t + side * (48 - 14 * t) + 9 * Math.sin(i * 3.1)).toFixed(1)})" d="M0 0C${(len * .3).toFixed(1)} ${(-fat).toFixed(1)} ${(len * .75).toFixed(1)} ${(-fat * .8).toFixed(1)} ${len.toFixed(1)} 0C${(len * .7).toFixed(1)} ${(fat * .7).toFixed(1)} ${(len * .3).toFixed(1)} ${(fat * .8).toFixed(1)} 0 0Z"/>`;
+    }
+    return `<g transform="translate(${x} ${y}) rotate(${turn}) scale(${size})"><path d="M-60 -8Q90 -4 212 47" fill="none" stroke="currentColor" stroke-width="2.6"/>${leaves}</g>`;
+  };
+  const svg = (cls, inner) => `<svg class="${cls}" viewBox="0 0 1200 800" preserveAspectRatio="xMidYMid slice" fill="currentColor">${inner}</svg>`;
+  const n = el('div', { class: `sun ${where}`, 'aria-hidden': 'true' });
+  n.innerHTML = svg('panes near', `<path d="${panes}"/>`) + svg('panes far', `<path d="${panes}"/>`)
+    + svg('leaves back', twig(1010, 60, 148, 1.5, 11) + twig(1090, 330, 166, 1.35, 10))
+    + svg('leaves front', twig(980, -30, 138, 1.5, 12) + twig(1120, 190, 158, 1.2, 11));
+  return n;
+}
+const showNote = note => onboardEl.replaceChildren(windowLight('on-desk'), note, windowLight('on-note'));
 const longDay = date => `${WEEKDAYS[date.getDay()]}, ${MONTHS[date.getMonth()].toLowerCase()} ${date.getDate()}`;
 function renderOnboarding() {
   document.body.classList.add('entering');
@@ -2428,13 +2456,10 @@ function renderOnboarding() {
   ];
   // Keep the same post-it so it drops in once, not on every keystroke.
   let postit = onboardEl.querySelector('.postit:not(.welcome)');
-  if (!postit) { postit = el('div', { class: 'postit', role: 'dialog', 'aria-label': 'Welcome to Dayblock' }); onboardEl.replaceChildren(el('div', { class: 'daylight', 'aria-hidden': 'true' }), postit); }
+  if (!postit) { postit = el('div', { class: 'postit', role: 'dialog', 'aria-label': 'Welcome to Dayblock' }); showNote(postit); }
   // The note takes on the colour you pick.
   postit.className = `postit${picked ? ` tinted hl-${onboard.picked}` : ''}`;
-  const sticker = postit.querySelector('.note-otter') || otter();
-  if (!sticker.isConnected) postit.append(sticker);
-  postit.querySelectorAll(':scope > :not(.note-otter)').forEach(n => n.remove());
-  postit.append(el('label', { class: 'hi' }, el('span', {}, 'hi, i’m'), nameInput), ...tasks.filter(Boolean));
+  postit.replaceChildren(el('label', { class: 'hi' }, el('span', {}, 'hi, i’m'), nameInput), ...tasks.filter(Boolean));
   if (focused || !onboard.name) { nameInput.focus(); nameInput.setSelectionRange(nameInput.value.length, nameInput.value.length); }
 }
 function finishOnboarding() {
@@ -2446,7 +2471,7 @@ function finishOnboarding() {
   rememberWelcome(state.user.name);
   onboarding = false;
   onboardEl.classList.add('leaving');
-  document.body.classList.remove('entering');   // the shelf comes into focus as the note lifts away
+  document.body.classList.remove('entering');   // the shelf appears as the note lifts away
   surface = 'shelf'; render();
   setTimeout(() => { onboardEl.hidden = true; onboardEl.classList.remove('leaving'); }, 820);
 }
@@ -2472,9 +2497,9 @@ function showWelcomeBack({ to = 'planner' } = {}) {
   onboardEl.hidden = false;
   onboardEl.classList.add('greeting');
   onboardEl.classList.remove('leaving');
-  onboardEl.replaceChildren(el('div', { class: `postit welcome tinted hl-${welcomeTint()}`, role: 'status' },
+  showNote(el('div', { class: `postit welcome tinted hl-${welcomeTint()}`, role: 'status' },
     el('p', { class: 'hello' }, name ? ['welcome back, ', el('strong', {}, name)] : 'welcome back'),
-    el('p', { class: 'when' }, longDay(now)), otter()));
+    el('p', { class: 'when' }, longDay(now))));
   const run = ++greetingRun;
   const leave = () => { if (run === greetingRun) closeGreeting(); };
   onboardEl.onclick = leave;
@@ -2510,12 +2535,12 @@ function signInNudge() {
     item.onclick = () => choose(item, act);
     return el('li', {}, item);
   };
-  onboardEl.replaceChildren(el('div', { class: `postit welcome tinted hl-${welcomeTint()}`, role: 'dialog', 'aria-label': 'Sign in' },
+  showNote(el('div', { class: `postit welcome tinted hl-${welcomeTint()}`, role: 'dialog', 'aria-label': 'Sign in' },
     el('p', { class: 'hello' }, name ? ['welcome back, ', el('strong', {}, name)] : 'welcome back'),
     el('p', { class: 'sub' }, 'you’re signed out on this device.'),
     el('ul', { class: 'hole-list' },
       hole('sign in with Google', () => { closeGreeting(); account.signIn(); }),
-      hole('stay on this device', () => { try { localStorage.setItem(STAY_LOCAL, '1'); } catch (_) { /* asks again next time */ } closeGreeting(); })), otter()));
+      hole('stay on this device', () => { try { localStorage.setItem(STAY_LOCAL, '1'); } catch (_) { /* asks again next time */ } closeGreeting(); }))));
   onboardEl.querySelector('button').focus();
 }
 /* ================= the bottom bar ================= */

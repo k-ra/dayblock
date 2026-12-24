@@ -5,7 +5,7 @@
 
   function fitBook({ width, paperHeight, single, phone, marginRequested }) {
     const available = Math.max(0, width - (phone ? 16 : 40));
-    const leaf = clamp(paperHeight * .78, 460, 600);
+    const leaf = clamp(paperHeight * .8, 460, 620);
     const preferred = leaf * (single ? 1 : 2);
     const bookWidth = phone ? available : Math.min(available, preferred);
     const rail = 232;
