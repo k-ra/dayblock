@@ -325,7 +325,7 @@ a { color: inherit; }
 .date-field.empty { color: var(--ink-3); letter-spacing: .03em; font-family: var(--font); text-transform: none; font-size: 11px; }
 .date-field:hover { color: var(--ink-2); }
 .date-field input { position: absolute; left: 0; bottom: 0; width: 1px; height: 1px; opacity: 0; pointer-events: none; border: 0; padding: 0; }
-.head .date-field { color: inherit; }
+.head .date-field { color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; }
 input[type="date"]::-webkit-calendar-picker-indicator { opacity: .3; cursor: pointer; }
 input[type="date"].empty:not(:focus) { color: var(--ink-3); }
 
