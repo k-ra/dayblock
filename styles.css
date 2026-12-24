@@ -284,13 +284,15 @@ a { color: inherit; }
 /* the delete and colour controls only take room while they show */
 .block:hover, .block:focus-within { padding-right: 34px; }
 .block.has-checklist:hover, .block.has-checklist:focus-within { padding-right: 68px; }
-.block.has-checklist:hover .block-task-open, .block.has-checklist:focus-within .block-task-open { right: 40px; }
 .block-title { min-width: 0; font-size: 11.5px; line-height: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .block:not(.compact, .calendar-block) .block-title { white-space: normal; max-height: 30px; overflow-wrap: anywhere; }
 .block.tiny { z-index: 2; }
 .block .del, .block .swatch-btn { position: absolute; top: 50%; transform: translateY(-50%); opacity: 0; transition: opacity .25s; }
 .block .del { right: 4px; }
 .block .swatch-btn { right: 22px; }
+/* the step count keeps its place, so a press on it never lands on something else */
+.block.has-checklist .del { right: 32px; }
+.block.has-checklist .swatch-btn { right: 52px; }
 .block-task-open { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); min-width: 22px; height: 20px; padding: 0 2px;
   font: 10px var(--mono); color: var(--ink-2); text-align: center; opacity: 0; transition: opacity .25s; }
 .block-task-open { opacity: .85; }
@@ -947,7 +949,6 @@ body.entering .bar { opacity: 0; }
   .block .del, .block .swatch-btn, .todo .del, .todo .swatch-btn, .sticky .del, .sticky .swatch-btn { opacity: .75; }
   .timeline > .grid > .blocks > .block { padding-right: 34px; }
   .day-page .block.has-checklist { padding-right: 68px; }
-  .day-page .block-task-open { right: 40px; }
 }
 
 /* ---------- tablet ---------- */
