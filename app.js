@@ -16,13 +16,13 @@ const PEN_NAMES = { butter: 'butter', rose: 'dust rose', seafoam: 'seafoam', per
 const MOODS = [['great', '#f5d65e'], ['good', '#b7e2cf'], ['okay', '#eee9dc'], ['low', '#a9bcd9'], ['rough', '#d8bfc0']];
 const PARTS = ['morning', 'midday', 'afternoon', 'evening', 'night'];
 const BOOKS = {
-  planner: { name: 'planner', cover: '#34405a', pen: 'peri', w: 230 },
-  ideas: { name: 'ideas', cover: '#b97a83', pen: 'rose', w: 196 },
-  reading: { name: 'book log', cover: '#d9cdb5', pen: 'butter', w: 210 },
-  morning: { name: 'morning pages', cover: '#5e6b73', pen: 'seafoam', w: 220 },
-  gratitude: { name: 'gratitude', cover: '#6f7a5a', pen: 'moss', w: 190 },
-  recipes: { name: 'recipes', cover: '#a0785e', pen: 'clay', w: 200 },
-  daybook: { name: 'day book', cover: '#45433e', pen: 'bone', w: 180 },
+  planner: { name: 'planner', cover: 'var(--cover-planner)', pen: 'peri', w: 230 },
+  ideas: { name: 'ideas', cover: 'var(--cover-ideas)', pen: 'rose', w: 196 },
+  reading: { name: 'book log', cover: 'var(--cover-reading)', pen: 'butter', w: 210 },
+  morning: { name: 'morning pages', cover: 'var(--cover-morning)', pen: 'seafoam', w: 220 },
+  gratitude: { name: 'gratitude', cover: 'var(--cover-gratitude)', pen: 'moss', w: 190 },
+  recipes: { name: 'recipes', cover: 'var(--cover-recipes)', pen: 'clay', w: 200 },
+  daybook: { name: 'day book', cover: 'var(--cover-binder)', pen: 'bone', w: 180 },
   catchall: { name: 'sticky file', cover: '#b9b6ae', pen: 'bone' },
 };
 const PILE = ['daybook', 'recipes', 'gratitude', 'morning', 'reading', 'ideas', 'planner'];
@@ -67,6 +67,8 @@ const shortDate = k => { const d = fromKey(k); return `${mon3(d)} ${d.getDate()}
 const upperDate = k => shortDate(k).toUpperCase();
 const dayLabel = k => { const d = fromKey(k); return `${DOW[d.getDay()]} ${d.getDate()}`; };  // TUE 22
 const monthYear = k => { const d = fromKey(k); return `${MONTHS[d.getMonth()]} ${d.getFullYear()}`.toUpperCase(); };
+// The month is only worth saying once you have turned away from this one.
+const otherMonth = k => k.slice(0, 7) === todayKey().slice(0, 7) ? '' : k.slice(0, 4) === todayKey().slice(0, 4) ? MONTHS[fromKey(k).getMonth()].toUpperCase() : monthYear(k);
 const isoWeek = k => {
   const d = fromKey(k); d.setDate(d.getDate() + 3 - (d.getDay() + 6) % 7);
   const jan4 = new Date(d.getFullYear(), 0, 4);
@@ -106,6 +108,9 @@ const ICONS = {
   add: '<path d="M10 4.5v11M4.5 10h11"/>',
   archive: `${BOX}<path d="M8.2 10.7h3.6"/>`,
   restore: `${BOX}<path d="M10 13.5v-3.7M8.2 11.5 10 9.7l1.8 1.8"/>`,
+  calendar: '<path d="M4 5.7h12v10.3H4zM4 9h12M7.3 3.7v3.2M12.7 3.7v3.2"/>',
+  trash: '<path d="M4.3 6h11.4M8 6V4.3h4V6M5.8 6l.7 10h7l.7-10M8.7 8.8l.2 4.7M11.3 8.8l-.2 4.7"/>',
+  close: '<path d="M5.8 5.8l8.4 8.4M14.2 5.8l-8.4 8.4"/>',
   sun: '<circle cx="10" cy="10" r="3.4"/><path d="M10 2.8v1.7M10 15.5v1.7M2.8 10h1.7M15.5 10h1.7M4.9 4.9l1.2 1.2M13.9 13.9l1.2 1.2M4.9 15.1l1.2-1.2M13.9 6.1l1.2-1.2"/>',
   moon: '<path d="M15.8 11.9A6.3 6.3 0 0 1 8.1 4.2a6.3 6.3 0 1 0 7.7 7.7Z"/>',
   // An idea grows: a seed, a sprout, a plant, a flower.
@@ -276,11 +281,21 @@ function carryOver() {
 
 /* ---------- time layout (work / off / all hours) ---------- */
 const PPH = { day: 40, week: 19, phone: 44 };   // a day's hour is two lines of the page
+// Lines the fullest day's todos take under the week's hours. Three are always kept
+// free, so the hours only draw closer together in a week that needs more.
+function weekTodoRows(key) {
+  const chars = Math.max(12, Math.floor((((bookFrame?.width || 1140) - 110) / 7 - 42) / 5.8));
+  const rows = weekOf(key).map(k => {
+    const todos = dayData(k).todos, shown = todos.length > 5 ? todos.slice(0, 4) : todos;
+    return shown.reduce((n, t) => n + Math.max(1, Math.ceil(t.text.length / chars)), todos.length > 5 ? 1 : 0);
+  });
+  return clamp(Math.max(...rows), 3, 7);
+}
 function layout(key = cursor, kind = 'day') {
   const H = bookFrame?.height || Math.max(320, innerHeight - 140);
   const paperHeight = kind === 'week' ? H : 16 * PPH[kind] + 150;
   const L = window.DayblockLayout.timeline({ ...state.settings, hidePast: !!state.settings.hidePastHours,
-    today: key === todayKey(), now: nowHours(), weekly: kind === 'week', paperHeight, maxPph: PPH[kind] });
+    today: key === todayKey(), now: nowHours(), weekly: kind === 'week', paperHeight, maxPph: PPH[kind], todoRows: kind === 'week' ? weekTodoRows(key) : 0 });
   L.kind = kind;
   return L;
 }
@@ -375,6 +390,7 @@ function bindEditable(node, commit, { multiline = false, onEnter, onEmptyBackspa
 }
 function editable(tag, cls, value, placeholder, commit, opts = {}) {
   const node = el(tag, { class: cls, 'data-placeholder': placeholder, role: 'textbox', 'aria-label': opts.label || placeholder || 'text', 'aria-multiline': String(!!opts.multiline) });
+  if (opts.hint) node.classList.add('hint');   // says what it is for only when you reach for it
   node.textContent = value || '';
   bindEditable(node, commit, opts);
   return node;
@@ -451,7 +467,7 @@ function openPalette(anchor, current, onPick, { withNone = false } = {}) {
   setTimeout(() => { document.addEventListener('pointerdown', onDoc, true); document.addEventListener('keydown', onKey, true); });
 }
 function swatchButton(current, onPick, opts) {
-  const b = el('button', { type: 'button', class: 'swatch-btn', title: 'highlighter', 'aria-label': 'Change highlighter' });
+  const b = el('button', { type: 'button', class: `swatch-btn hl-${penOf(current || 'none')}`, title: 'highlighter', 'aria-label': 'Change highlighter' });
   b.addEventListener('pointerdown', e => e.stopPropagation());
   b.onclick = e => { e.stopPropagation(); openPalette(b, current, onPick, opts); };
   return b;
@@ -539,7 +555,7 @@ function rangeText() {
 function bigDate(key) {
   const date = fromKey(key);
   return el('div', { class: 'big-date' }, el('h1', { class: `num${key === todayKey() ? ' today' : ''}` }, String(date.getDate())),
-    el('div', { class: 'stack' }, el('span', {}, WEEKDAYS[date.getDay()]), el('span', {}, monthYear(key))));
+    el('div', { class: 'stack' }, el('span', {}, WEEKDAYS[date.getDay()]), el('span', {}, otherMonth(key))));
 }
 // Where each day's schedule was scrolled to, so redraws don't jump.
 const dayScroll = new Map();
@@ -572,8 +588,8 @@ function renderDayPage(key, { mini = false } = {}) {
   const todo = el('div', { class: 'todo-section' }, label('todo'));
   renderTodos(todo, key);
   aside.append(todo,
-    el('div', {}, label('done'), editable('div', 'ruled done-text', d.done, 'what got done', v => { d.done = v; save(); }, { multiline: true, label: 'Done' })),
-    el('div', { class: 'notes' }, label('notes'), editable('div', 'ruled notes-text', d.notes, 'notes', v => { d.notes = v; save(); }, { multiline: true, label: 'Notes' })));
+    el('div', {}, label('done'), editable('div', 'ruled done-text', d.done, '', v => { d.done = v; save(); }, { multiline: true, label: 'Done' })),
+    el('div', { class: 'notes' }, label('notes'), editable('div', 'ruled notes-text', d.notes, '', v => { d.notes = v; save(); }, { multiline: true, label: 'Notes' })));
   if (mini && !phone.matches) aside.append(miniCal(key));
   page.append(head({ num: bigDate(key) }), el('div', { class: 'day-body' }, timeline, aside), habitsFoot(key));
   return page;
@@ -627,7 +643,7 @@ function renderTimeline(container, key, kind = 'day') {
     const node = el('div', { class: `block hl-${b.color}${tasks.length ? ' has-checklist' : ''}`, 'data-id': b.id, tabindex: 0,
       'aria-label': `${fmtRange(b.start, b.end)} · ${b.title || 'untitled block'}${tasks.length ? ` · ${done} of ${tasks.length} tasks done` : ''}` });
     node.addEventListener('keydown', e => { if (e.target === node && ['Enter', ' '].includes(e.key)) { e.preventDefault(); openBlockEditor(key, b); } });
-    const t = editable('div', 'block-title', b.title, 'title', v => { b.title = v; save(); }, {
+    const t = editable('div', 'block-title', b.title, '', v => { b.title = v; save(); }, {
       label: 'Block title',
       onBlur() {
         if (!fresh.has(b.id)) return;
@@ -809,76 +825,101 @@ function addBlock(key, start, end, kind = 'day', title = '') {
   });
 }
 
+// A time block opened up: title, hours, colour and small steps on one card. There is
+// nothing to press: every change is kept as it is made, and the card is put away with
+// enter, escape or a click beside it.
 function openBlockEditor(key, block) {
   if (!block) return;
   closePopover();
-  const dialog = el('dialog', { class: 'block-editor', 'aria-label': 'Time block' });
-  const form = el('form');
-  const title = el('input', { 'aria-label': 'Block title', placeholder: 'title', value: block.title, required: true });
-  const start = el('select', { 'aria-label': 'Starts at' });
-  const end = el('select', { 'aria-label': 'Ends at' });
+  const id = block.id, firstTitle = block.title, wasFresh = fresh.has(id);
+  // A sync can swap the stored block for a new object while the card is open.
+  const live = () => dayData(key).blocks.find(b => b.id === id);
+  let color = block.color, removed = false;
+  const tasks = Array.isArray(block.tasks) ? block.tasks.filter(task => task && typeof task.text === 'string').map(task => ({ ...task })) : [];
+  const known = new Set(tasks.map(task => task.id));
+  const write = ({ redraw = true } = {}) => {
+    const b = live();
+    if (!b || removed) return;
+    b.title = title.value.trim() || firstTitle;
+    b.start = +start.value; b.end = +end.value; b.color = color;
+    b.tasks = tasks.map(task => ({ id: task.id, text: task.text.trim(), done: !!task.done })).filter(task => task.text);
+    for (const task of b.tasks) known.add(task.id);
+    save();
+    if (redraw) render();
+    else { const shown = $(`.block[data-id="${id}"] .block-title`); if (shown) shown.textContent = b.title; }
+  };
+
+  const dialog = el('dialog', { class: `block-card hl-${penOf(color)}`, 'aria-label': 'Time block' });
+  const title = el('input', { class: 'block-card-title', 'aria-label': 'Title', placeholder: 'title', value: block.title });
+  title.oninput = () => write({ redraw: false });
+  title.onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); dialog.close(); } };
+
+  const start = el('select', { 'aria-label': 'Starts at' }), end = el('select', { 'aria-label': 'Ends at' });
   for (let time = DAY_START; time <= DAY_END; time += SNAP) {
-    if (time < DAY_END) start.append(el('option', { value: time }, fmtHour(time).toUpperCase()));
-    if (time > DAY_START) end.append(el('option', { value: time }, fmtHour(time).toUpperCase()));
+    if (time < DAY_END) start.append(el('option', { value: time }, fmtHour(time).toLowerCase()));
+    if (time > DAY_START) end.append(el('option', { value: time }, fmtHour(time).toLowerCase()));
   }
   start.value = block.start; end.value = block.end;
-  let color = block.color;
+  // Moving one end past the other carries it along, so the hours are never wrong.
+  let length = block.end - block.start;
+  start.onchange = () => { end.value = Math.min(DAY_END, +start.value + length); length = +end.value - +start.value; write(); };
+  end.onchange = () => { if (+end.value <= +start.value) start.value = Math.max(DAY_START, +end.value - length); length = +end.value - +start.value; write(); };
+
   const swatches = el('div', { class: 'swatch-row', role: 'group', 'aria-label': 'Highlighter' });
-  const drawSwatches = () => {
-    swatches.replaceChildren(...PENS.map(c => button('', () => { color = c; drawSwatches(); }, { class: `sw hl-${c}${penOf(color) === c ? ' on' : ''}`, title: PEN_NAMES[c], 'aria-label': PEN_NAMES[c] })));
-  };
+  const drawSwatches = () => swatches.replaceChildren(...PENS.map(c => button('', () => {
+    color = c; state.settings.color = c; dialog.className = `block-card hl-${c}`; drawSwatches(); write();
+  }, { class: `sw hl-${c}${penOf(color) === c ? ' on' : ''}`, title: PEN_NAMES[c], 'aria-label': PEN_NAMES[c], 'aria-pressed': String(penOf(color) === c) })));
   drawSwatches();
-  const tasks = Array.isArray(block.tasks) ? block.tasks.filter(task => task && typeof task.text === 'string').map(task => ({ ...task })) : [];
-  const taskRows = el('div', { class: 'block-checklist-rows' });
-  const taskDraft = el('input', { 'aria-label': 'New checklist item', placeholder: 'add a small step', maxlength: 300 });
-  const addTask = () => {
-    const text = taskDraft.value.trim();
-    if (!text) { taskDraft.focus(); return; }
-    if (tasks.length >= 20) { toast('20 steps per block is plenty'); return; }
-    tasks.push({ id: uid(), text, done: false });
-    taskDraft.value = '';
-    drawTasks(); taskDraft.focus();
+
+  // The steps are a list with one empty line at its foot, like any list on paper.
+  const steps = el('div', { class: 'block-steps', role: 'group', 'aria-label': 'Steps' });
+  const next = el('input', { 'aria-label': 'New step', maxlength: 300 });
+  const blank = el('label', { class: 'block-step blank' }, el('span', { class: 'block-check', 'aria-hidden': 'true' }), next);
+  const addStep = () => {
+    const text = next.value.trim();
+    if (!text || tasks.length >= 20) return false;
+    tasks.push({ id: uid(), text, done: false }); next.value = '';
+    return true;
   };
-  const drawTasks = () => taskRows.replaceChildren(...tasks.map((task, i) => {
-    const check = button(task.done ? '✓' : '', () => { task.done = !task.done; sfx(task.done ? 'tick' : 'untick'); drawTasks(); },
-      { class: 'block-check', role: 'checkbox', 'aria-checked': String(!!task.done), 'aria-label': `Done: ${task.text}` });
-    const text = el('input', { 'aria-label': `Checklist item ${i + 1}`, value: task.text, maxlength: 300 });
-    text.oninput = () => { task.text = text.value; };
-    text.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); taskDraft.focus(); } };
-    const removeTask = button('×', () => { tasks.splice(i, 1); drawTasks(); },
-      { class: 'block-check-remove', 'aria-label': `Remove checklist item ${i + 1}` });
-    return el('div', { class: `block-checklist-row${task.done ? ' done' : ''}` }, check, text, removeTask);
-  }));
-  taskDraft.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); addTask(); } };
-  drawTasks();
-  const checklist = el('section', { class: 'block-checklist', 'aria-label': 'Block checklist' },
-    el('span', { class: 'block-checklist-heading' }, 'TO DO'), taskRows,
-    el('div', { class: 'block-checklist-add' }, taskDraft, button('+ add', addTask, { 'aria-label': 'Add checklist item' })));
-  const error = el('p', { role: 'alert' });
-  const cancel = button('cancel', () => dialog.close());
-  const remove = button('remove', () => { dayData(key).blocks = dayData(key).blocks.filter(b => b !== block); fresh.delete(block.id); sfx('erase'); save(); dialog.close(); render(); }, { class: 'remove' });
-  form.append(el('h3', {}, `${dayLabel(key)} · ${monthYear(key)}`), title,
-    el('div', { class: 'block-editor-times' }, start, el('span', { class: 'ink-3' }, '–'), end), swatches, checklist, error,
-    el('div', { class: 'block-editor-actions' }, remove, cancel, el('button', { type: 'submit' }, 'save')));
-  form.onsubmit = e => {
-    e.preventDefault();
-    if (+end.value <= +start.value || !title.value.trim()) { error.textContent = 'add a title and an end time after the start.'; return; }
-    if (taskDraft.value.trim() && tasks.length < 20) tasks.push({ id: uid(), text: taskDraft.value.trim(), done: false });
-    block.title = title.value.trim(); block.start = +start.value; block.end = +end.value; block.color = color;
-    const savedTasks = tasks.map(task => ({ id: task.id, text: task.text.trim(), done: !!task.done })).filter(task => task.text);
-    const kept = new Set(savedTasks.map(task => task.id));
-    for (const task of block.tasks || []) if (!kept.has(task.id)) (state.todoTombstones ||= {})[task.id] = true;
-    block.tasks = savedTasks;
-    state.settings.color = color;
-    fresh.delete(block.id); save(); dialog.close(); render();
+  const drawSteps = () => {
+    steps.replaceChildren(...tasks.map((task, i) => {
+      const check = button(task.done ? '✓' : '', () => { task.done = !task.done; sfx(task.done ? 'tick' : 'untick'); drawSteps(); write(); },
+        { class: 'block-check', role: 'checkbox', 'aria-checked': String(!!task.done), 'aria-label': `Done: ${task.text}` });
+      const text = el('input', { 'aria-label': `Step ${i + 1}`, value: task.text, maxlength: 300 });
+      text.oninput = () => { task.text = text.value; write({ redraw: false }); };
+      text.onkeydown = e => {
+        if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); (steps.children[i + 1]?.querySelector('input') || next).focus(); }
+        if (e.key === 'Backspace' && !text.value) { e.preventDefault(); tasks.splice(i, 1); drawSteps(); write(); (steps.children[i - 1]?.querySelector('input') || title).focus(); }
+      };
+      return el('div', { class: `block-step${task.done ? ' done' : ''}` }, check, text, delButton(() => { tasks.splice(i, 1); drawSteps(); write(); }, 'remove step'));
+    }), ...(tasks.length < 20 ? [blank] : []));
   };
+  next.onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); if (addStep()) { drawSteps(); write(); next.focus(); } else dialog.close(); } };
+  next.onchange = () => { if (dialog.open && addStep()) { drawSteps(); write(); } };
+  drawSteps();
+
+  const other = otherMonth(key).toLowerCase();
+  dialog.append(el('div', { class: 'block-card-body' },
+    el('header', {}, el('h3', {}, `${WEEKDAYS[fromKey(key).getDay()]} ${fromKey(key).getDate()}${other ? `, ${other}` : ''}`),
+      iconButton('trash', 'remove block', () => { removed = true; dayData(key).blocks = dayData(key).blocks.filter(b => b.id !== id); sfx('erase'); save(); dialog.close(); }),
+      iconButton('close', 'close', () => dialog.close())),
+    title, el('div', { class: 'block-card-row' }, el('div', { class: 'block-card-times' }, start, el('span', { class: 'ink-3' }, '–'), end), swatches), steps));
+  // Only a press that both starts and ends beside the card puts it away.
+  let beside = false;
+  dialog.addEventListener('pointerdown', e => { beside = e.target === dialog; });
+  dialog.addEventListener('click', e => { if (beside && e.target === dialog) dialog.close(); });
   dialog.addEventListener('close', () => {
-    dialog.remove();
-    if (fresh.delete(block.id) && !block.title.trim()) {
-      dayData(key).blocks = dayData(key).blocks.filter(b => b !== block); save(); render();
+    addStep(); write({ redraw: false });
+    dialog.remove(); fresh.delete(id);
+    const b = live();
+    if (b && !removed) {
+      const kept = new Set((b.tasks || []).map(task => task.id));
+      for (const taskId of known) if (!kept.has(taskId)) (state.todoTombstones ||= {})[taskId] = true;
+      if (wasFresh && !b.title.trim() && !b.tasks.length) dayData(key).blocks = dayData(key).blocks.filter(x => x.id !== id);
     }
+    save(); render();
   }, { once: true });
-  dialog.append(form); document.body.append(dialog); dialog.showModal(); title.focus();
+  document.body.append(dialog); dialog.showModal(); title.focus(); title.setSelectionRange(title.value.length, title.value.length);
 }
 
 /* ---------- google calendar (read-only) ---------- */
@@ -908,7 +949,8 @@ function removeTodo(list, index) {
   const [todo] = list.splice(index, 1);
   if (todo?.id) (state.todoTombstones ||= {})[todo.id] = true;
 }
-function todoList(list, container, { onChange, focusKey, limit = 0, more } = {}) {
+// New lines start from the small + at the end of the list's heading, or from enter.
+function todoList(list, container, { onChange, focusKey, limit = 0, more, heading = container.querySelector(':scope > .label') } = {}) {
   const ul = el('ul', { class: 'todos' });
   const focusItem = id => { const t = $(`.todos[data-list="${focusKey}"] [data-id="${id}"] .todo-text`); t && focusEditable(t); };
   ul.dataset.list = focusKey;
@@ -918,7 +960,7 @@ function todoList(list, container, { onChange, focusKey, limit = 0, more } = {})
     const li = el('li', { class: `todo${t.done ? ' done' : ''}`, 'data-id': t.id });
     if (t.from && t.text) li.append(el('span', { class: 'carried', title: `carried from ${shortDate(t.from)}` }, '→'));
     li.append(button(t.done ? '✓' : '', () => { t.done = !t.done; sfx(t.done ? 'tick' : 'untick'); onChange(); void account?.syncNow(); render(); }, { class: 'check', 'aria-label': t.done ? 'Mark not done' : 'Mark done', 'aria-pressed': String(!!t.done) }));
-    const txt = editable('span', `todo-text hl-${t.color || 'none'}${t.color && t.color !== 'none' ? ' hl' : ''}`, t.text, '…', v => { t.text = v; onChange(); }, {
+    const txt = editable('span', `todo-text hl-${t.color || 'none'}${t.color && t.color !== 'none' ? ' hl' : ''}`, t.text, '', v => { t.text = v; onChange(); }, {
       label: 'Todo',
       onEnter() { const n = { id: uid(), text: '', done: false, color: 'none' }; list.splice(i + 1, 0, n); onChange(); render(); focusItem(n.id); },
       onEmptyBackspace() { removeTodo(list, i); onChange(); render(); const prev = list[i - 1]; prev && focusItem(prev.id); },
@@ -929,8 +971,14 @@ function todoList(list, container, { onChange, focusKey, limit = 0, more } = {})
     ul.append(li);
   });
   container.append(ul);
-  if (shown.length < list.length) container.append(button(`+ ${list.length - shown.length} more`, more, { class: 'add' }));
-  else container.append(button('+ add', () => { const n = { id: uid(), text: '', done: false, color: 'none' }; list.push(n); onChange(); render(); focusItem(n.id); }, { class: 'add' }));
+  if (shown.length < list.length) { container.append(button(`+ ${list.length - shown.length} more`, more, { class: 'add' })); return; }
+  const add = () => { const n = { id: uid(), text: '', done: false, color: 'none' }; list.push(n); onChange(); render(); focusItem(n.id); };
+  const name = heading.textContent;
+  heading.setAttribute('aria-label', name);
+  heading.classList.add('with-add');
+  heading.append(iconButton('add', `add to ${name}`, add));
+  // An empty list still offers its first line.
+  if (!list.length && !limit) ul.append(el('li', { class: 'todo' }, button(el('span', { class: 'check', 'aria-hidden': 'true' }), add, { class: 'first-line', 'aria-label': `Start ${name}` })));
 }
 function renderTodos(container, key, opts = {}) {
   const d = dayData(key);
@@ -970,7 +1018,7 @@ function openHabitEditor(key) {
     for (const k of week) grid.append(el('span', { class: `hday${k === todayKey() ? ' today' : ''}` }, DOW[fromKey(k).getDay()][0]));
     grid.append(el('span'));
     state.habits.forEach((h, i) => {
-      const row = el('div', { class: 'hrow' }, editable('span', 'hname', h.name, 'habit', v => { h.name = v; save(); }, { label: 'Habit name' }));
+      const row = el('div', { class: 'hrow' }, editable('span', 'hname', h.name, '', v => { h.name = v; save(); }, { label: 'Habit name' }));
       for (const k of week) {
         const on = !!state.habitLog[k]?.[h.id];
         row.append(button('', () => { const l = (state.habitLog[k] ||= {}); if (on) delete l[h.id]; else l[h.id] = true; sfx(on ? 'untick' : 'tick'); save(); draw(); },
@@ -1016,8 +1064,8 @@ function renderWeek() {
     ? `${mon3(first)} ${first.getFullYear()} – ${mon3(last)} ${last.getFullYear()}`
     : `${MONTHS[first.getMonth()]}${first.getMonth() !== last.getMonth() ? ` – ${MONTHS[last.getMonth()]}` : ''} ${last.getFullYear()}`;
   const week = state.weeks[start] || { focus: '' };
-  const focus = editable('div', 'focus', week.focus, 'a focus for the week', v => { (state.weeks[start] ||= { focus: '' }).focus = v; save(); }, { label: 'Focus for the week' });
-  const page = el('section', { class: 'page week-sheet' }, head({ num: `${first.getDate()}–${last.getDate()}`, stack: [`WEEK ${isoWeek(start)}`, period.toUpperCase()], focus }));
+  const focus = editable('div', 'focus', week.focus, 'a focus for the week', v => { (state.weeks[start] ||= { focus: '' }).focus = v; save(); }, { label: 'Focus for the week', hint: true });
+  const page = el('section', { class: 'page week-sheet' }, head({ num: `${first.getDate()}–${last.getDate()}`, stack: [`WEEK ${isoWeek(start)}`, otherMonth(start) || otherMonth(days[6]) ? period.toUpperCase() : ''], focus }));
   if (phone.matches) { page.append(...days.map(weekListRow)); book.append(page); return; }
   const L = layout(start, 'week');
   const gutter = el('div', { class: 'week-gutter' });
@@ -1029,13 +1077,14 @@ function renderWeek() {
     const d = dayData(key), date = fromKey(key), today = key === todayKey();
     const col = el('section', { class: 'week-day', 'data-key': key });
     col.append(button([el('strong', { class: today ? 'today' : '' }, String(date.getDate())), el('span', { class: 'mono' }, DOW[date.getDay()])], () => setMode('day', key), { class: `week-day-head${today ? ' today' : ''}`, 'aria-label': `Open ${shortDate(key)}` }),
-      editable('div', `week-title${d.title ? '' : ' ink-3'}`, d.title, 'a focus', v => { d.title = v; save(); }, { label: 'Focus for the day' }));
+      editable('div', `week-title${d.title ? '' : ' ink-3'}`, d.title, 'a focus', v => { d.title = v; save(); }, { label: 'Focus for the day', hint: true }));
     const timeline = el('div', { class: 'timeline' });
     renderTimeline(timeline, key, 'week');
     const todos = el('div', { class: 'week-todos' });
     renderCalendarBanners(todos, key);
-    renderTodos(todos, key, { limit: 4, more: () => setMode('day', key) });
-    col.append(timeline, label('todo'), todos, label('notes'),
+    const heading = label('todo');
+    renderTodos(todos, key, { limit: 4, more: () => setMode('day', key), heading });
+    col.append(timeline, heading, todos, label('notes'),
       editable('div', 'ruled notes-text', d.notes, '', v => { d.notes = v; save(); }, { multiline: true, label: `Notes for ${shortDate(key)}` }));
     grid.append(col);
   }
@@ -1049,7 +1098,7 @@ function weekListRow(key) {
   return button([
     el('div', {}, el('strong', { class: key === todayKey() ? 'today' : '' }, String(date.getDate())), el('div', { class: 'mono ink-3' }, DOW[date.getDay()])),
     el('div', { style: 'display:flex;flex-direction:column;gap:6px;min-width:0' },
-      el('span', { class: d.title ? '' : 'ink-3' }, d.title || 'a focus'),
+      el('span', {}, d.title || ''),
       blocks.length ? el('div', { class: 'chips' }, blocks.map(b => el('span', { class: `chip hl-${b.color}` }, el('span', { class: 'mono' }, fmtTime(b.start)), b.title || '…'))) : null,
       open ? el('span', { class: 'mono ink-3' }, `${d.todos.filter(t => t.done).length} OF ${open} DONE`) : null),
   ], () => setMode('day', key), { class: 'week-list-row', 'aria-label': `Open ${shortDate(key)}` });
@@ -1069,7 +1118,7 @@ function renderMonth() {
   const { count, weeks, keys } = monthCells(first);
   const month = state.months[monthKey] || { notes: '' };
   const ensure = () => (state.months[monthKey] ||= { notes: '' });
-  const focus = editable('div', 'focus', month.focus, 'a focus for the month', v => { ensure().focus = v; save(); }, { label: 'Focus for the month' });
+  const focus = editable('div', 'focus', month.focus, 'a focus for the month', v => { ensure().focus = v; save(); }, { label: 'Focus for the month', hint: true });
   const page = el('section', { class: 'page month-sheet' }, head({ num: MONTHS[date.getMonth()].toLowerCase(), stack: [String(date.getFullYear()), `${count} DAYS`], focus }));
   if (phone.matches) { renderDotMonth(page, keys, monthKey); book.append(page); return; }
   const grid = el('div', { class: 'month-grid', style: `--weeks:${weeks}` });
@@ -1087,7 +1136,7 @@ function renderMonth() {
     grid.append(cell);
   }
   const notes = el('aside', { class: 'month-notes' }, label('month notes'),
-    editable('div', 'ruled', month.notes, 'room for the bigger picture', v => { ensure().notes = v; save(); }, { multiline: true, label: 'Month notes' }));
+    editable('div', 'ruled', month.notes, '', v => { ensure().notes = v; save(); }, { multiline: true, label: 'Month notes' }));
   page.append(el('div', { class: 'month-body' }, grid, notes));
   book.append(page);
 }
@@ -1102,7 +1151,7 @@ function renderDotMonth(page, keys, monthKey) {
       { class: `dot-day${key.slice(0, 7) !== monthKey ? ' outside' : ''}`, 'aria-label': `${shortDate(key)} · add` }));
   }
   const month = state.months[monthKey] || { notes: '' };
-  page.append(grid, label('month notes'), editable('div', 'ruled', month.notes, 'room for the bigger picture', v => { (state.months[monthKey] ||= { notes: '' }).notes = v; save(); }, { multiline: true, label: 'Month notes' }));
+  page.append(grid, label('month notes'), editable('div', 'ruled', month.notes, '', v => { (state.months[monthKey] ||= { notes: '' }).notes = v; save(); }, { multiline: true, label: 'Month notes' }));
 }
 
 /* tap a day to add: a loose sheet with a title, a kind, times and a pen */
@@ -1112,7 +1161,7 @@ function openAddSheet(key) {
   addSheetKey = key;
   let kind = 'time block', color = state.settings.color, start = 9, end = 10;
   const sheet = el('section', { class: 'add-sheet loose', 'aria-label': `Add to ${shortDate(key)}` });
-  const title = el('input', { 'aria-label': 'What', placeholder: 'what' });
+  const title = el('input', { 'aria-label': 'What' });
   const draw = () => {
     sheet.className = `add-sheet loose hl-${penOf(color)}`;
     const s = el('select', { 'aria-label': 'Starts at' }), e = el('select', { 'aria-label': 'Ends at' });
@@ -1204,7 +1253,7 @@ function renderDesk() {
 }
 function renderSticky(it, style) {
   const node = el('div', { class: `loose sticky hl-${penOf(it.color)}`, style, 'data-id': it.id });
-  const txt = editable('div', 'sticky-text', it.text, 'note to self', v => { it.text = v; save(); }, { multiline: true, label: 'Sticky note' });
+  const txt = editable('div', 'sticky-text', it.text, '', v => { it.text = v; save(); }, { multiline: true, label: 'Sticky note' });
   node.append(txt,
     swatchButton(it.color, c => { it.color = c; save(); renderDesk(); }),
     delButton(() => { if (it.text && !confirm('throw this sticky away?')) return; state.desk.items = state.desk.items.filter(x => x !== it); save(); renderDesk(); }, 'throw away'));
@@ -1236,21 +1285,22 @@ function renderCard(it, style) {
 const entryDate = k => k ? upperDate(k) : '';
 function openEntry(kind, id) { selection[kind] = id; detail = true; render(); }
 function indexRow({ id, folio, title, by, heart, meta, stage, strong, current, pen, onclick }) {
-  return button([el('span', { class: 'folio mono' }, folio),
+  return button([folio ? el('span', { class: 'folio mono' }, folio) : null,
     el('span', { class: 'title' }, el('span', {}, title), by ? el('span', { class: 'by' }, by) : null, heart ? el('span', { class: 'heart', 'aria-label': 'liked' }, '♥') : null),
     stage ? el('span', { class: 'meta stage', role: 'img', 'aria-label': stage, title: stage }, icon(stage)) : el('span', { class: `meta mono${strong ? ' strong' : ''}` }, meta)], onclick,
-  { class: `index-row${pen ? ` hl-${pen}` : ''}`, 'aria-current': String(!!current), 'data-entry': id });
+  { class: `index-row${folio ? '' : ' plain'}${pen ? ` hl-${pen}` : ''}`, 'aria-current': String(!!current), 'data-entry': id });
 }
 // Typing a title updates its line in the index without redrawing the page.
 const liveTitle = (id, text, fallback) => { const t = document.querySelector(`.index-row[data-entry="${id}"] .title > span`); if (t) t.textContent = text || fallback; };
-function dateInput(value, onChange, labelText, placeholder = 'add date') {
-  const shown = v => v ? upperDate(v) + (fromKey(v).getFullYear() !== new Date().getFullYear() ? ` ${fromKey(v).getFullYear()}` : '') : placeholder;
+function dateInput(value, onChange, labelText) {
+  const shown = v => v ? upperDate(v) + (fromKey(v).getFullYear() !== new Date().getFullYear() ? ` ${fromKey(v).getFullYear()}` : '') : '';
   const text = el('span', { class: 'date-text' }, shown(value));
+  if (!value) text.append(icon('calendar'));
   const input = el('input', { type: 'date', value: value || '', 'aria-label': labelText, tabindex: -1 });
   const field = el('button', { type: 'button', class: `date-field mono${value ? '' : ' empty'}`, 'aria-label': `${labelText}: ${value ? shortDate(value) : 'not set'}` }, text, input);
   field.onclick = () => { try { input.showPicker(); } catch (_) { input.focus(); input.click(); } };
   input.onchange = () => {
-    text.textContent = shown(input.value);
+    text.replaceChildren(input.value ? shown(input.value) : icon('calendar'));
     field.classList.toggle('empty', !input.value);
     onChange(input.value);
   };
@@ -1283,7 +1333,7 @@ function renderIdeas() {
       if ((item[key] || '') === v) return;
       item[key] = v; persist();
       if (key === 'title') liveTitle(item.id, v, 'untitled idea');
-    }, { multiline, label: placeholder });
+    }, { multiline, label: placeholder, hint: key === 'detail' });
     const stages = el('div', { class: 'stages', role: 'group', 'aria-label': 'Idea status' }, IDEA_STATUS.map(s =>
       iconButton(s, s, () => { item.status = s; persist(); render(); }, { 'aria-pressed': String((item.status || 'captured') === s) })));
     entry.append(head({ num: pad(Math.max(0, visible.indexOf(item)) + 1 || visible.length + 1), stack: [(item.status || 'captured').toUpperCase(), dateInput(item.date, v => { item.date = v; persist(); }, 'Captured on')],
@@ -1296,7 +1346,7 @@ function renderIdeas() {
     book.dataset.cover = 'ideas';
     book.className = onePage() ? 'book single' : 'book spread';
     flowing = flowBook({ key: `idea:${item.id}`, before: onePage() ? [] : [index], items: [{ text: item.notes || '' }],
-      commit: (_, v) => { item.notes = v; persist(); }, placeholder: () => 'write it out…',
+      commit: (_, v) => { item.notes = v; persist(); },
       page: i => i ? flowLeaf((item.title || 'an idea').toUpperCase()) : { leaf: entry, body } });
     return;
   }
@@ -1350,14 +1400,14 @@ function renderJournal() {
   if (!item) { journalId = null; surface = 'reading'; renderReading(); return; }
   const siblings = state.trackers.reading.filter(x => !!x.archived === !!item.archived);
   const index = siblings.indexOf(item);
-  const field = (key, cls, placeholder) => editable('div', cls, item[key], placeholder, v => { item[key] = v; save(); }, { multiline: !cls.includes('title'), label: placeholder });
+  const field = (key, cls, name) => editable('div', cls, item[key], '', v => { item[key] = v; save(); }, { multiline: !cls.includes('title'), label: name });
   const section = (key, name, minH, rule = true) => el('div', { class: `section${rule ? ' rule' : ''}${minH > 100 ? ' tall' : ''}` }, label(name), editable('div', 'ruled', item[key], '', v => { item[key] = v; save(); }, { multiline: true, label: name }));
   const left = el('section', { class: 'page', 'aria-label': 'Book journal' });
   const title = editable('h1', 'num title journal-title', item.title, 'a book', v => { item.title = v; save(); }, { label: 'Book title' });
   left.append(head({ num: title, actions: [button(item.liked ? '♥' : '♡', () => { item.liked = !item.liked; save(); render(); }, { class: 'like', 'aria-label': 'Like this book', 'aria-pressed': String(!!item.liked) })] }));
   const yesNo = key => choice([[true, 'yes'], [false, 'no']], item[key], v => { item[key] = item[key] === v ? null : v; save(); render(); }, { 'aria-label': key });
   left.append(el('div', { class: 'facts' },
-    el('span', { class: 'label' }, 'author'), field('detail', 'author', 'who wrote it'),
+    el('span', { class: 'label' }, 'author'), field('detail', 'author', 'Author'),
     el('span', { class: 'label' }, 'status'), choice(READ_STATUS.map(s => [s, s]), item.status || 'want to read', v => {
       item.status = v;
       if (v === 'finished' && !item.date) item.date = todayKey();
@@ -1492,14 +1542,9 @@ function renderRecipes() {
   const contents = el('section', { class: 'page', 'aria-label': 'Recipes contents' },
     head({ num: 'recipes', stack: indexStack(String(visible.length)), actions: [archiveToggle(), phone.matches ? null : iconButton('add', 'add recipe', addRecipe)] }));
   if (!visible.length) contents.append(el('p', { class: 'empty-line' }, showArchived ? 'nothing archived.' : 'no recipes yet. the first one goes here.'));
-  const groups = new Map();
-  for (const r of visible) { const g = (r.group || '').trim().toLowerCase() || 'recipes'; if (!groups.has(g)) groups.set(g, []); groups.get(g).push(r); }
-  for (const [g, list] of groups) {
-    const group = el('div', {}, groups.size > 1 || g !== 'recipes' ? label(g) : null);
-    for (const r of list) group.append(indexRow({ id: r.id, folio: '', title: r.title || 'untitled recipe', meta: r.lastMade ? `LAST MADE ${upperDate(r.lastMade)}` : 'NOT YET',
-      current: !onePage() && r === item, pen: 'clay', onclick: () => openEntry('recipes', r.id) }));
-    contents.append(group);
-  }
+  // One book, one list.
+  contents.append(el('div', {}, ...visible.map(r => indexRow({ id: r.id, title: r.title || 'untitled recipe', meta: r.lastMade ? `MADE ${upperDate(r.lastMade)}` : '',
+    current: !onePage() && r === item, pen: 'clay', onclick: () => openEntry('recipes', r.id) }))));
   const shop = el('div', { class: 'section' }, label('shopping'));
   todoList(state.shopping, shop, { onChange: save, focusKey: 'shopping' });
   if (state.shopping.some(i => i.done)) shop.append(button('clear checked', () => { for (let i = state.shopping.length - 1; i >= 0; i--) if (state.shopping[i].done) removeTodo(state.shopping, i); save(); render(); }, { class: 'add' }));
@@ -1507,21 +1552,19 @@ function renderRecipes() {
 
   const page = el('section', { class: 'page', 'aria-label': 'Recipe' });
   if (item) {
-    const text = (key, cls, placeholder, multiline = false) => editable('div', cls, item[key], placeholder, v => { item[key] = v; save(); }, { multiline, label: placeholder });
+    const text = (key, cls, name, multiline = false) => editable('div', cls, item[key], '', v => { item[key] = v; save(); }, { multiline, label: name });
     item.ingredients ||= []; item.method ||= [];
     page.append(head({ num: editable('h1', 'num title', item.title, 'a recipe', v => { item.title = v; save(); liveTitle(item.id, v, 'untitled recipe'); }, { label: 'Recipe title' }),
       actions: [archiveButton(item, () => { item.archived = !item.archived; detail = false; save(); render(); })] }),
     el('div', { class: 'recipe-meta' },
-      el('div', {}, el('span', { class: 'label' }, 'serves'), text('serves', '', '—')),
-      el('div', {}, el('span', { class: 'label' }, 'time'), text('time', '', '—')),
-      el('div', {}, el('span', { class: 'label' }, 'last made'), dateInput(item.lastMade, v => { item.lastMade = v; save(); }, 'Last made')),
-      el('div', {}, el('span', { class: 'label' }, 'shelf'), text('group', '', 'weeknight'))));
+      el('div', {}, el('span', { class: 'label' }, 'serves'), text('serves', '', 'Serves')),
+      el('div', {}, el('span', { class: 'label' }, 'time'), text('time', '', 'Time')),
+      el('div', {}, el('span', { class: 'label' }, 'last made'), dateInput(item.lastMade, v => { item.lastMade = v; save(); }, 'Last made'))));
     const ingredients = el('div', {}, label('ingredients'));
     todoList(item.ingredients, ingredients, { onChange: save, focusKey: `recipe-${item.id}` });
-    ingredients.append(button('add unchecked to todo', () => addIngredientsToTodo(item), { class: 'add' }));
     const method = el('div', {}, label('method'), numberedLines(item.method, 4, save));
     page.append(el('div', { class: 'recipe-cols' }, ingredients, method),
-      el('div', { class: 'section rule fill' }, label('notes'), text('notes', 'ruled writing', '', true)));
+      el('div', { class: 'section rule fill' }, label('notes'), text('notes', 'ruled writing', 'Notes', true)));
   } else page.append(head({ num: '', ghost: true }), el('p', { class: 'empty-line' }, 'choose a recipe, or add one.'));
   mountPages(contents, page, 'recipes');
 }
@@ -1532,12 +1575,6 @@ function addRecipe() {
   if (!rows.includes(next)) rows.push(next);
   showArchived = false; selection.recipes = next.id; detail = true; save(); render();
   focusEditable($('.head .num.title'));
-}
-function addIngredientsToTodo(item) {
-  const todos = dayData(todayKey()).todos;
-  const add = item.ingredients.filter(i => !i.done && i.text.trim() && !todos.some(t => t.text === i.text));
-  for (const i of add) todos.push({ id: uid(), text: i.text, done: false, color: 'none' });
-  save(); toast(add.length ? `added ${add.length} to today` : 'nothing left to add');
 }
 
 /* ---------- morning pages: two pages of plain lines ---------- */
@@ -1740,7 +1777,6 @@ function renderMorning() {
     key: 'morning-book', items, min: onePage() ? 1 : 2, start: Infinity, slotClass: 'ruled morning-text', addPages: false,
     heading: i => el('div', { class: `day-mark mono${days[i] === today ? ' today' : ''}`, 'data-day': days[i] },
       el('span', {}, dayMark(days[i])), el('span', { class: 'count' }, morningStats(days[i]))),
-    placeholder: i => days[i] === today ? 'just start writing.' : '',
     commit: (i, text) => {
       const k = days[i], mp = morningDay(k), now = new Date().toISOString();
       mp.pages = [text];
@@ -1759,7 +1795,7 @@ function renderMorning() {
         decorate(i, n, list) {
           const k = days[list[0].item], d = fromKey(k);
           num.textContent = String(d.getDate()); num.classList.toggle('today', k === today);
-          dow.textContent = DOW[d.getDay()]; month.textContent = monthYear(k);
+          dow.textContent = WEEKDAYS[d.getDay()]; month.textContent = otherMonth(k);
           // The bar names the morning the open spread starts on.
           const range = document.querySelector('.bar .range'), prev = leaf.previousElementSibling;
           if (range && !leaf.classList.contains('off') && (!prev || prev.classList.contains('off'))) range.textContent = `${upperDate(k)}, ${d.getFullYear()}`;
@@ -1776,7 +1812,6 @@ function dayMorning(key, host, { onTurn, opens }) {
   return flowBook({
     host, onTurn, key: `daybook-morning:${key}`, min: onePage() ? 1 : 2, slotClass: 'ruled morning-text', addPages: false, facing: true,
     items: [{ text: (state.morningPages[key]?.pages || []).filter(Boolean).join('\n\n') }],
-    placeholder: () => 'just start writing.',
     commit: (_, text) => {
       const mp = morningDay(key), now = new Date().toISOString();
       mp.pages = [text]; mp.startedAt ||= now; mp.lastAt = now;
@@ -2605,7 +2640,7 @@ function renderBar() {
       const back = onePage() && detail ? b(`‹ ${BOOKS[surface].name}`, () => { detail = false; render(); }) : null;
       const item = surface === 'ideas' ? state.trackers.ideas.find(x => x.id === selection.ideas) : state.trackers.recipes.find(x => x.id === selection.recipes);
       const action = !detail ? primary(surface === 'ideas' ? '+ new idea' : '+ add recipe', surface === 'ideas' ? newIdea : addRecipe)
-        : surface === 'recipes' && item ? primary('add to todo', () => addIngredientsToTodo(item)) : item ? primary(item.archived ? 'restore' : 'archive', () => { item.archived = !item.archived; detail = false; save(); render(); }) : null;
+        : surface === 'recipes' ? null : item ? primary(item.archived ? 'restore' : 'archive', () => { item.archived = !item.archived; detail = false; save(); render(); }) : null;
       items.push(shelfBtn(), back, grow(), action, stickers(), quick(), settings()); break;
     }
     case 'reading': items.push(shelfBtn(), grow(), primary('+ add book', addBook), stickers(), quick(), settings()); break;

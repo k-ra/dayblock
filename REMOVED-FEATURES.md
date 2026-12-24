@@ -66,6 +66,14 @@ and **quick notes ai** are its next sheets, same size and place. Nothing pops up
 - **PAGE 1 OF 2**: a small page number, only once the writing runs past the pages in view.
 - **Beige evening section**: plain paper until 5 pm, or until something is written there.
 - **Habit count** (0 / 1): only with more than three habits.
+- **Add unchecked to todo** on a recipe: removed.
+- **Recipe shelves** ("dinner", "weeknight"): one list instead. What was written there is still stored as `group`.
+- **Month and year on page headers**: only when the page is from another month. A week that crosses into
+  another month keeps it too, and the month view keeps its title.
+- **Pale prompts in empty fields**: gone, except where an empty field would have no name at all
+  (a new idea, book, recipe or time block, your name, the assistant key). Weekly and monthly focus, and an
+  idea's theme, show theirs only under the pointer.
+- **Save, cancel and add buttons in a time block**: the card keeps every change as it is made.
 
 ## Not built yet (open in the handoff)
 
